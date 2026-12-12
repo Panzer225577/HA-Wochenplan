@@ -2,9 +2,12 @@
 
 Der Kalender bleibt die Quelle. Gespeichert wird nur die Zuteilung je Termin der Woche:
 {schluessel: {titel, person, erledigt}}. Lange Aufgaben (selten, einmalig) sind nur markiert.
+Nicht erledigte Aufgaben früherer Wochen rutschen nach, bis sie erledigt sind oder wieder im Kalender stehen.
 """
 
 from __future__ import annotations
+
+WOCHEN_ZURUECK = 4  # so weit sucht das Nachrutschen nach liegen gebliebenen Aufgaben
 
 SCHWELLE_WOCHEN = 4  # ab diesem Rhythmus gilt eine Aufgabe als lang
 
@@ -62,3 +65,29 @@ def zuteilung_aendern(alt: dict, aenderung: dict, personen: list[str]) -> dict:
     if "erledigt" in aenderung:
         neu["erledigt"] = bool(aenderung["erledigt"])
     return neu
+
+
+def _gleich(titel: str) -> str:
+    return " ".join(titel.lower().split())
+
+
+def liegen_geblieben(aktuell: list[dict], vorwochen: list[tuple[str, list[dict], bool]]) -> list[dict]:
+    """Nicht erledigte Aufgaben früherer Wochen, die seitdem nicht wieder im Kalender standen.
+
+    aktuell:   Aufgaben der angezeigten Woche (aus `einteilen`).
+    vorwochen: neueste zuerst, je (wochenstart, Aufgaben aus `einteilen`, genutzt). Nur genutzte Wochen
+               (mit mindestens einer Zuteilung) geben etwas ab, sonst käme beim ersten Öffnen alles Alte hoch.
+    Ein gleichnamiger Termin in einer späteren Woche ersetzt die liegen gebliebene Aufgabe.
+    """
+    gesehen = {_gleich(a["titel"]) for a in aktuell}
+    rest = []
+    for start, aufgaben, genutzt in vorwochen:
+        if genutzt:
+            for a in aufgaben:
+                k = _gleich(a["titel"])
+                if not a["erledigt"] and k not in gesehen:
+                    rest.append({**a, "woche": start, "uebertrag": True})
+                    gesehen.add(k)
+        gesehen |= {_gleich(a["titel"]) for a in aufgaben}
+    rest.sort(key=lambda a: a["datum"])
+    return rest

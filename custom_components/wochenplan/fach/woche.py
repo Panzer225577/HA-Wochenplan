@@ -156,7 +156,11 @@ def einkauf_vorschau(tage: dict, rezepte: dict, datum: date, vorrat: list[str]) 
 def einkaeufe(tage: dict, rezepte: dict, start: date) -> dict:
     """Die Einkaufstouren der Woche ab `start` und was jede abdeckt.
 
-    Eine Tour ist ein Tag mit `einkauf`; sie deckt die Tage bis vor die nächste Tour ab.
+    Eine Tour ist ein Tag mit `einkauf`; sie deckt die Tage bis vor die nächste Tour ab, auch über den Sonntag
+    hinaus in die nächste Woche, soweit die schon geplant ist.
+    `vorher`: Tour aus der Vorwoche, die noch in diese Woche reicht (von, bis).
+    `naechste_woche_offen`: die letzte Tour reicht bis Sonntag, und der Montag danach ist nicht geplant;
+    plant man ihn, kommen seine Gerichte mit auf diese Tour.
     `ungedeckt`: Tage der Woche mit Gericht, vor denen keine Tour liegt (auch keine aus der Vorwoche).
     """
     touren = []
@@ -192,7 +196,22 @@ def einkaeufe(tage: dict, rezepte: dict, start: date) -> dict:
     ungedeckt = [
         d.isoformat() for d in tage_der_woche(start) if tage.get(d.isoformat(), {}).get("art") == "gericht" and not gedeckt(d)
     ]
-    return {"touren": touren, "ungedeckt": ungedeckt}
+
+    vorher = None
+    for i in range(1, LAENGSTER_EINKAUF):
+        d = start - timedelta(days=i)
+        tag = tage.get(d.isoformat(), {})
+        if tag.get("einkauf"):
+            zeitraum = einkaufszeitraum(tage, d)
+            if zeitraum[-1] >= start:
+                vorher = {"datum": d.isoformat(), "person": tag["einkauf"], "von": start.isoformat(), "bis": zeitraum[-1].isoformat()}
+            break
+
+    montag = tage.get((start + timedelta(days=7)).isoformat(), {})
+    naechste_woche_offen = bool(touren) and touren[-1]["bis"] == (start + timedelta(days=6)).isoformat() and (
+        montag.get("art", "leer") == "leer" and not montag.get("einkauf")
+    )
+    return {"touren": touren, "ungedeckt": ungedeckt, "vorher": vorher, "naechste_woche_offen": naechste_woche_offen}
 
 
 def gericht_text(tag: dict, rezepte: dict) -> str:

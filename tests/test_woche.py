@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from fach.putzplan import einteilen, ist_lang, termin_schluessel, zuteilung_aendern
+from fach.putzplan import einteilen, ist_lang, liegen_geblieben, termin_schluessel, zuteilung_aendern
 from fach.woche import (
     einkaeufe,
     einkauf_vorschau,
@@ -186,4 +186,41 @@ def test_einkaeufe_meldet_ungedeckte_tage(rezepte):
     }
     e = einkaeufe(tage, rezepte, MO)
     assert e["ungedeckt"] == ["2026-12-14"]
-    assert einkaeufe({}, rezepte, MO) == {"touren": [], "ungedeckt": []}
+    assert einkaeufe({}, rezepte, MO) == {"touren": [], "ungedeckt": [], "vorher": None, "naechste_woche_offen": False}
+
+
+def _a(titel, datum, erledigt=False):
+    return {"schluessel": f"{titel}|{datum}", "titel": titel, "datum": datum, "person": "alex", "erledigt": erledigt, "lang": False}
+
+
+def test_liegen_gebliebene_aufgaben_rutschen_nach():
+    aktuell = [_a("Saugen", "2026-12-16")]
+    vorwoche = [_a("Saugen", "2026-12-09"), _a("Fenster", "2026-12-12"), _a("Ofen", "2026-12-13", erledigt=True)]
+    vor_zwei = [_a("Keller", "2026-11-30"), _a("Fenster", "2026-12-05")]
+    rest = liegen_geblieben(aktuell, [("2026-12-07", vorwoche, True), ("2026-11-30", vor_zwei, True)])
+    # Saugen steht diese Woche wieder an, Ofen ist erledigt, Fenster nur einmal (das neuere)
+    assert [(a["titel"], a["woche"]) for a in rest] == [("Keller", "2026-11-30"), ("Fenster", "2026-12-07")]
+    assert all(a["uebertrag"] for a in rest)
+
+
+def test_ungenutzte_wochen_geben_nichts_ab():
+    assert liegen_geblieben([], [("2026-12-07", [_a("Fenster", "2026-12-12")], False)]) == []
+
+
+def test_einkauf_reicht_in_die_naechste_woche(rezepte):
+    tage = {
+        "2026-12-19": {"art": "gericht", "rezept_id": "nudeln", "einkauf": "bea"},  # Samstag
+        "2026-12-20": {"art": "gericht", "rezept_id": "suppe"},
+    }
+    diese = einkaeufe(tage, rezepte, MO)
+    assert diese["touren"][0]["bis"] == "2026-12-20" and diese["naechste_woche_offen"] is True
+    # Nächste Woche geplant: der Samstagseinkauf deckt Mo und Di mit ab
+    tage["2026-12-21"] = {"art": "gericht", "rezept_id": "suppe"}
+    tage["2026-12-22"] = {"art": "gericht", "rezept_id": "nudeln"}
+    tage["2026-12-23"] = {"art": "gericht", "einkauf": "alex"}
+    diese = einkaeufe(tage, rezepte, MO)
+    assert diese["touren"][0]["bis"] == "2026-12-22" and diese["naechste_woche_offen"] is False
+    assert diese["touren"][0]["gerichte"] == ["Nudeln", "Suppe", "Suppe", "Nudeln"]
+    naechste = einkaeufe(tage, rezepte, date(2026, 12, 21))
+    assert naechste["vorher"] == {"datum": "2026-12-19", "person": "bea", "von": "2026-12-21", "bis": "2026-12-22"}
+    assert naechste["ungedeckt"] == []

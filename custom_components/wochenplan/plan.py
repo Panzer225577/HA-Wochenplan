@@ -113,10 +113,16 @@ class Wochenplan:
             return []
 
     async def async_putzplan(self, start: date) -> list[dict]:
-        termine = []
-        for t in await self.async_termine(self.einstellungen.get("putzplan", ""), start, start + timedelta(days=7)):
-            beginn = t.start.isoformat() if isinstance(t.start, (date, datetime)) else str(t.start)
-            termine.append(
+        """Liegen gebliebene Aufgaben der Vorwochen, dann die der Woche; jede trägt ihre Woche (`woche`)."""
+        frueheste = start - timedelta(weeks=putzplan.WOCHEN_ZURUECK)
+        je_woche: dict[str, list[dict]] = {}
+        for t in await self.async_termine(self.einstellungen.get("putzplan", ""), frueheste, start + timedelta(days=7)):
+            if isinstance(t.start, datetime):
+                beginn = dt_util.as_local(t.start).isoformat()
+            else:
+                beginn = t.start.isoformat() if isinstance(t.start, date) else str(t.start)
+            woche_von = woche.wochenstart(date.fromisoformat(beginn[:10])).isoformat()
+            je_woche.setdefault(woche_von, []).append(
                 {
                     "titel": (t.summary or "").strip(),
                     "uid": getattr(t, "uid", None),
@@ -125,8 +131,17 @@ class Wochenplan:
                     "start": beginn,
                 }
             )
-        zuteilungen = self.daten["aufgaben"].get(start.isoformat(), {})
-        return putzplan.einteilen(termine, zuteilungen)
+
+        def eingeteilt(w: date) -> list[dict]:
+            iso = w.isoformat()
+            return [{**a, "woche": iso, "uebertrag": False} for a in putzplan.einteilen(je_woche.get(iso, []), self.daten["aufgaben"].get(iso, {}))]
+
+        aktuell = eingeteilt(start)
+        vorwochen = []
+        for i in range(1, putzplan.WOCHEN_ZURUECK + 1):
+            w = start - timedelta(weeks=i)
+            vorwochen.append((w.isoformat(), eingeteilt(w), bool(self.daten["aufgaben"].get(w.isoformat()))))
+        return putzplan.liegen_geblieben(aktuell, vorwochen) + aktuell
 
     async def async_persoenliche_termine(self, start: date) -> dict[str, list[dict]]:
         """{iso-Tag: [{titel, zeit, person}]} aus den Kalendern der Personen."""

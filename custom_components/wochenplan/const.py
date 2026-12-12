@@ -1,7 +1,7 @@
 """Konstanten des Wochenplans."""
 
 DOMAIN = "wochenplan"
-VERSION = "0.3.0"  # gleich mit manifest.json, der Test hält es fest
+VERSION = "0.4.0"  # gleich mit manifest.json, der Test hält es fest
 SIGNAL_GEAENDERT = "wochenplan_geaendert"
 SPEICHER_SCHLUESSEL = "wochenplan"
 SPEICHER_VERSION = 1

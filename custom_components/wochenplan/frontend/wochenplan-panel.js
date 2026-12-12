@@ -379,14 +379,16 @@ class WochenplanPanel extends HTMLElement {
   }
 
   _einkaeufeHtml() {
-    const { touren, ungedeckt } = this._woche.einkaeufe;
+    const { touren, ungedeckt, vorher, naechste_woche_offen: offenDanach } = this._woche.einkaeufe;
+    const sonntag = isoPlus(this._woche.start, 6);
     const tage = Object.keys(this._woche.tage).sort();
     const belegt = new Set(touren.map((t) => t.datum));
     const zeilen = touren
       .map((t, i) => {
         const d = `data-datum="${t.datum}"`;
+        const naechste = t.bis > sonntag ? ` <span class="marke v">bis in KW ${kalenderwoche(t.bis)}</span>` : "";
         const abdeckung = t.gerichte.length
-          ? `Für ${this._zeitraumText(t.von, t.bis)}: <b>${esc(t.gerichte.join(", "))}</b>`
+          ? `Für ${this._zeitraumText(t.von, t.bis)}${naechste}: <b>${esc(t.gerichte.join(", "))}</b>`
           : `Für ${this._zeitraumText(t.von, t.bis)} ist noch kein Gericht mit Rezept geplant.`;
         return `
         <div class="tour">
@@ -416,7 +418,9 @@ class WochenplanPanel extends HTMLElement {
     return `
       <section class="bon"><div class="innen">
         <div class="kopfzeile v"><span>Einkauf</span><span>KW ${kalenderwoche(this._woche.start)}</span></div>
-        ${touren.length ? zeilen : `<p class="hinweis">Noch kein Einkauf in dieser Woche. Ein Einkauf deckt alle Tage bis vor den nächsten ab.</p>`}
+        ${vorher ? `<p class="hinweis" style="margin:0 0 10px">${this._zeitraumText(vorher.von, vorher.bis)}: kommt vom Einkauf am ${wochentag(vorher.datum)} ${datumKurz(vorher.datum)} (${esc(this._personName(vorher.person))}).</p>` : ""}
+        ${touren.length ? zeilen : `<p class="hinweis">Noch kein Einkauf in dieser Woche. Ein Einkauf deckt alle Tage bis vor den nächsten ab, auch in die nächste Woche hinein.</p>`}
+        ${offenDanach ? `<p class="hinweis" style="margin-top:12px">Der letzte Einkauf reicht bis Sonntag. Plant ihr die nächste Woche schon, kommen deren Gerichte bis zum nächsten Einkauf mit auf die Liste. <button class="verweis" data-aktion="woche" data-schritt="7">Nächste Woche planen</button></p>` : ""}
         ${frei}
         <button class="knopf zweit breit v" data-aktion="tour-neu" ${touren.length >= 7 ? "disabled" : ""}>${symbol("plus")} ${touren.length ? "Weiterer Einkauf" : "Einkauf planen"}</button>
       </div></section>`;
@@ -424,25 +428,30 @@ class WochenplanPanel extends HTMLElement {
 
   _aufgabenHtml() {
     const aufgaben = this._woche.aufgaben;
-    const zeilen = aufgaben
-      .map((a) => {
-        const k = `data-schluessel="${esc(a.schluessel)}" data-titel="${esc(a.titel)}"`;
+    const zeile = (a) => {
+        const k = `data-schluessel="${esc(a.schluessel)}" data-titel="${esc(a.titel)}" data-woche="${a.woche}"`;
         return `
         <div class="aufgabe ${a.erledigt ? "erledigt" : ""}">
           <label><input class="haken" type="checkbox" data-aktion="erledigt" ${k} ${a.erledigt ? "checked" : ""}>
-            <span><span class="titel">${esc(a.titel)}</span> <span class="wann v">${wochentag(a.datum)}</span>${a.lang ? `<span class="marke v">selten</span>` : ""}</span></label>
+            <span><span class="titel">${esc(a.titel)}</span> <span class="wann v">${a.uebertrag ? `KW ${kalenderwoche(a.datum)}` : wochentag(a.datum)}</span>${a.lang ? `<span class="marke v">selten</span>` : ""}</span></label>
           <div class="schilder">${this._personen
             .map((p) => this._schild(p.name, a.person === p.id, `data-aktion="aufgabe-person" data-person="${esc(p.id)}" ${k}`, `aufgabe|${a.schluessel}|${p.id}`))
             .join("")}</div>
         </div>`;
-      })
-      .join("");
+      };
+    const liegen = aufgaben.filter((a) => a.uebertrag);
+    const neu = aufgaben.filter((a) => !a.uebertrag);
+    const zeilen = liegen.length
+      ? `<div class="abschnitt v">Liegen geblieben</div>${liegen.map(zeile).join("")}
+         <div class="abschnitt v">Diese Woche</div>${neu.length ? neu.map(zeile).join("") : `<p class="hinweis">Keine Termine im Putzplan-Kalender.</p>`}`
+      : neu.map(zeile).join("");
     const offen = aufgaben.filter((a) => !a.person).length;
     const erledigt = aufgaben.filter((a) => a.erledigt).length;
     return `
       <section class="bon"><div class="innen">
         <div class="kopfzeile v"><span>Putzen</span><span>KW ${kalenderwoche(this._woche.start)}</span></div>
         ${aufgaben.length ? zeilen : `<p class="hinweis">Keine Termine im Putzplan-Kalender in dieser Woche.</p>`}
+        ${liegen.length ? `<p class="hinweis">Liegen gebliebenes rutscht weiter, bis es abgehakt ist oder wieder im Kalender steht.</p>` : ""}
         ${aufgaben.length ? `<div class="summe v"><span>${offen ? "Noch frei" : "Alles verteilt"}</span><span>${offen || `${erledigt}/${aufgaben.length} erledigt`}</span></div>` : ""}
       </div></section>`;
   }
@@ -714,7 +723,7 @@ class WochenplanPanel extends HTMLElement {
   }
 
   async _aufgabe(daten, felder) {
-    const neu = await this._ws("aufgabe", { start: this._woche.start, schluessel: daten.schluessel, titel: daten.titel, ...felder });
+    const neu = await this._ws("aufgabe", { start: daten.woche || this._woche.start, schluessel: daten.schluessel, titel: daten.titel, ...felder });
     const eintrag = this._woche.aufgaben.find((a) => a.schluessel === daten.schluessel);
     if (eintrag) Object.assign(eintrag, { person: neu.person, erledigt: neu.erledigt });
     this._zeichnen();
