@@ -112,7 +112,7 @@ class Wochenplan:
             _LOGGER.exception("Kalender %s ließ sich nicht lesen", entity_id)
             return []
 
-    async def async_putzplan(self, start: date) -> dict:
+    async def async_putzplan(self, start: date) -> list[dict]:
         termine = []
         for t in await self.async_termine(self.einstellungen.get("putzplan", ""), start, start + timedelta(days=7)):
             beginn = t.start.isoformat() if isinstance(t.start, (date, datetime)) else str(t.start)
@@ -187,7 +187,7 @@ class Wochenplan:
 
     async def async_offen(self, start: date) -> dict:
         aufgaben = await self.async_putzplan(start)
-        return {"woche": start.isoformat(), **woche.offene_punkte(self.tage, start, aufgaben["lang"])}
+        return {"woche": start.isoformat(), **woche.offene_punkte(self.tage, start, aufgaben)}
 
     # ---------- Ändern ----------
 

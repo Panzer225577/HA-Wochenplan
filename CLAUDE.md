@@ -9,4 +9,6 @@ HA-Integration (custom_components/wochenplan), Auslieferung über Marketplace au
 - Live prüfen per ha-mcp: Adresse und Gerät stehen in `CLAUDE.local.md` (nicht im Repo). Kein Dateizugriff von hier; Weg ist Push (Besitzer) → `ha_manage_hacs` download → Neustart nur nach Freigabe.
 - Entitäten: `todo.einkaufsliste`, `sensor.wochenplan_heute`, `sensor.wochenplan_offen`. Automationen „Wochenplan: Sonntagserinnerung“ nutzen die Handy-Benachrichtigungen aus `CLAUDE.local.md`.
 - Seite: ein Web Component, zeichnet komplett neu; Meldungen (`_melden`) direkt ins DOM, sonst gehen Formulareingaben verloren.
+- Reiter Einkauf: `todo/item/subscribe` + Dienste `todo.*` direkt aus der Seite, kein `_ws`.
+- Vorschau ohne HA: `.impeccable/review/harness.html` (lokal, Testdaten) über `python -m http.server`, Look-Vertrag in `.impeccable/surfaces/`.
 - Deutsch; auf `„` gehört `“`.

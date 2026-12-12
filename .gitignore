@@ -1,3 +1,6 @@
 .venv/
 __pycache__/
 .pytest_cache/
+PRODUCT.md
+DESIGN.md
+.impeccable/

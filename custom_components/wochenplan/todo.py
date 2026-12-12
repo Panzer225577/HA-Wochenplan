@@ -18,6 +18,11 @@ async def async_setup_entry(hass: HomeAssistant, eintrag: ConfigEntry, hinzufueg
     hinzufuegen([Einkaufsliste(hass.data[DOMAIN], eintrag.entry_id)])
 
 
+def _status(wert: TodoItemStatus | str | None) -> str:
+    """Home Assistant reicht den Status je nach Weg als Aufzählung oder als Text herein."""
+    return TodoItemStatus(wert or TodoItemStatus.NEEDS_ACTION).value
+
+
 class Einkaufsliste(TodoListEntity):
     _attr_name = "Einkaufsliste"
     _attr_icon = "mdi:cart-outline"
@@ -62,7 +67,7 @@ class Einkaufsliste(TodoListEntity):
             {
                 "uid": uuid.uuid4().hex,
                 "summary": item.summary or "",
-                "status": (item.status or TodoItemStatus.NEEDS_ACTION).value,
+                "status": _status(item.status),
                 "description": item.description,
             }
         )
@@ -74,7 +79,7 @@ class Einkaufsliste(TodoListEntity):
                 if item.summary is not None:
                     e["summary"] = item.summary
                 if item.status is not None:
-                    e["status"] = item.status.value
+                    e["status"] = _status(item.status)
                 e["description"] = item.description
                 break
         await self._plan.async_speichern()

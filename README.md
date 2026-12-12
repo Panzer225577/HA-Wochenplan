@@ -7,7 +7,8 @@ Erweiterung für Home Assistant: Essen, Einkauf und Putzaufgaben der Woche plane
 - **Rezepte**: selbst anlegen (eine Zutat pro Zeile, „200 g Mehl“) oder per Link importieren, auch viele Links auf einmal. Gelesen wird die maschinenlesbare Rezeptangabe der Seite (schema.org/Recipe), die Chefkoch, Lecker, Kitchen Stories, HelloFresh und die meisten anderen haben. Suche, Schlagworte, „zuletzt geplant am“.
 - **Woche Montag bis Sonntag**: je Tag Gericht, Reste, Auswärts oder Frei, Portionen, wer kocht (eine Person oder zusammen). Termine aus den Kalendern der Personen stehen beim Tag.
 - **Einkauf**: An jedem Tag lässt sich eintragen, wer einkauft. „Einkaufsliste füllen“ nimmt die Zutaten der Gerichte bis vor den nächsten Einkaufstag, rechnet sie auf die geplanten Portionen um und zählt gleiche Zutaten zusammen. Vorrat (Salz, Öl …) ist abgewählt. Packungen und Stückzahlen werden auf ganze aufgerundet (0,5 Tüte → 1 Tüte), Gramm und Milliliter nicht. Vor dem Übertragen lässt sich noch abhaken.
-- **Putzplan**: Lange Aufgaben (Rhythmus ab 4 Wochen, einmalige Termine) aus dem Putzplan-Kalender der Woche werden einer Person zugeteilt und abgehakt. Wöchentliche stehen zusammengeklappt zur Info.
+- **Putzplan**: Alle Aufgaben aus dem Putzplan-Kalender der Woche werden einer Person zugeteilt und abgehakt; seltene (Rhythmus ab 4 Wochen, einmalige) sind markiert.
+- **Einkaufsliste**: Reiter „Einkauf“ zeigt `todo.einkaufsliste` live: von Hand ergänzen, abhaken, einzeln oder alle erledigten löschen.
 - **Home Assistant**: `todo.einkaufsliste` (gemeinsame Einkaufsliste, auch von Hand beschreibbar), `sensor.wochenplan_heute` (Gericht, Koch, Einkauf, Aufgaben, morgen), `sensor.wochenplan_offen` (offene Punkte der nächsten Woche, mit fertiger Nachricht), Karte `custom:wochenplan-heute-card`.
 
 ## Installieren
@@ -20,7 +21,8 @@ Update: Version in `manifest.json` und `const.py` erhöhen, pushen, im Marketpla
 
 ## Bedienung
 
-- **Woche**: Pfeile wechseln die Woche. Gericht antippen → Rezept wählen. Chips setzen Reste/Auswärts/Frei, Koch und Einkauf; nochmal tippen nimmt es zurück. Beim Einkaufstag „Einkaufsliste füllen“.
+- **Woche**: Pfeile wechseln die Woche. „Essen“ antippen → Rezept wählen. Schildchen setzen Reste/Auswärts/Frei, Koch und Einkauf; nochmal tippen nimmt es zurück. Vergangene Tage der laufenden Woche stehen eingeklappt. Beim Einkaufstag „Zutaten auf die Liste“: sammelt die Zutaten der Gerichte bis vor den nächsten Einkaufstag, vor dem Übertragen lässt sich abwählen.
+- **Einkauf**: oben Neues eintragen, abhaken, „Erledigte löschen“.
 - **Rezepte**: Neues Rezept, Per Link importieren, Suche und Schlagworte. Antippen zeigt das Rezept, „Bearbeiten“ ändert es.
 - **Einstellungen**: Personen und ihre Kalender, Putzplan-Kalender, Standardportionen, Vorrat.
 
@@ -39,6 +41,11 @@ Die Regeln liegen in `custom_components/wochenplan/fach/` und laufen ohne Home A
 - Planung an einem Gerät, daher kein Schutz gegen gleichzeitiges Bearbeiten; gespeichert ist es sofort für alle.
 - Der Putzplan-Kalender bleibt die Quelle; der Wochenplan speichert nur, wer welche Aufgabe der Woche übernimmt. Aufgaben ziehen nicht um und rutschen nicht nach, wenn sie liegen bleiben.
 - Putzaufgaben bekommen nur eine Person, keinen Tag: erledigt wird irgendwann in der Woche.
+- Alle Putzaufgaben verteilbar, nicht nur die langen: so gewünscht nach dem ersten Test am Handy (12.12.2026).
+- Einkaufsliste im Reiter über die To-do-Dienste von Home Assistant, kein eigener Befehl: dieselbe Liste wie in der App, Änderungen kommen per Abo auf beiden Handys an.
+- Look „Kassenbon“: jeder Tag ein abgerissenes Bon-Stück, eine Schriftgröße, Rang über Fett, Versalien und Umkehrdruck; hebt sich bewusst vom übrigen Home Assistant ab, folgt aber hell/dunkel (12.12.2026).
+- Keine Schriften aus dem Netz: schmale Versalien über die Systemschrift (Roboto Condensed bzw. Android `sans-serif-condensed`), damit alles im Heimnetz offline lädt.
+- Notizen des Design-Skills (`PRODUCT.md`, `.impeccable/`) bleiben lokal und stehen in `.gitignore`.
 - Einkaufstage haben keinen Standard, weil sie jede Woche anders liegen.
 - Rezept-Import nur über schema.org/Recipe; Seiten ohne diese Angabe melden einen Fehler, statt ein Rezept zu raten.
 - Bilder nur als Link auf das Webbild, kein Hochladen.

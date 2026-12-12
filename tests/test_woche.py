@@ -106,9 +106,15 @@ def test_gericht_text(rezepte):
 
 def test_offene_punkte():
     tage = {f"2026-12-{14 + i}": {"art": "gericht"} for i in range(5)}
-    o = offene_punkte(tage, MO, [{"titel": "Fenster", "person": None}, {"titel": "Ofen", "person": "alex"}])
-    assert o["anzahl"] == 3
-    assert o["nachricht"] == "Noch kein Essen: Sa, So\nZu verteilen: Fenster"
+    aufgaben = [
+        {"titel": "Saugen", "person": None},
+        {"titel": "Fenster", "person": None},
+        {"titel": "Ofen", "person": "alex"},
+        {"titel": "Saugen", "person": None},
+    ]
+    o = offene_punkte(tage, MO, aufgaben)
+    assert o["anzahl"] == 5
+    assert o["nachricht"] == "Noch kein Essen: Sa, So\nZu verteilen: Saugen, Fenster"
 
 
 @pytest.mark.parametrize(
@@ -134,9 +140,9 @@ def test_einteilen_mit_zuteilung():
     ]
     key = termin_schluessel("f", "20261220", "2026-12-20", "Fenster")
     e = einteilen(termine, {key: {"person": "bea", "erledigt": True}})
-    assert [a["titel"] for a in e["lang"]] == ["Fenster"]
-    assert e["lang"][0]["person"] == "bea" and e["lang"][0]["erledigt"] is True
-    assert e["woechentlich"][0]["datum"] == "2026-12-16"
+    assert [a["titel"] for a in e] == ["Saugen", "Fenster"]
+    assert e[0]["datum"] == "2026-12-16" and e[0]["person"] is None and e[0]["lang"] is False
+    assert e[1]["person"] == "bea" and e[1]["erledigt"] is True and e[1]["lang"] is True
 
 
 def test_zuteilung_aendern():

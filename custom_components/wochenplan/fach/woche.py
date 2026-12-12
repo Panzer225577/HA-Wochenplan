@@ -160,16 +160,16 @@ def gericht_text(tag: dict, rezepte: dict) -> str:
     return ART_TEXT.get(tag.get("art", "leer"), "Nicht geplant")
 
 
-def offene_punkte(tage: dict, start: date, lange_aufgaben: list[dict]) -> dict:
-    """Was in der Woche ab `start` noch fehlt: Tage ohne Plan, lange Aufgaben ohne Person."""
+def offene_punkte(tage: dict, start: date, aufgaben: list[dict]) -> dict:
+    """Was in der Woche ab `start` noch fehlt: Tage ohne Plan, Putzaufgaben ohne Person."""
     fehlend = [d for d in tage_der_woche(start) if tage.get(d.isoformat(), {}).get("art", "leer") == "leer"]
-    offen = [a["titel"] for a in lange_aufgaben if not a.get("person")]
+    offen = [a["titel"] for a in aufgaben if not a.get("person")]
     teile = []
     if fehlend:
         tage_text = ", ".join(WOCHENTAGE[d.weekday()] for d in fehlend)
         teile.append(f"Noch kein Essen: {tage_text}")
     if offen:
-        teile.append("Zu verteilen: " + ", ".join(offen))
+        teile.append("Zu verteilen: " + ", ".join(dict.fromkeys(offen)))
     return {
         "anzahl": len(fehlend) + len(offen),
         "fehlende_tage": [d.isoformat() for d in fehlend],

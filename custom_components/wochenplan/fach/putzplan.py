@@ -1,7 +1,7 @@
-"""Putzplan-Termine einer Woche in lange (zu verteilende) und wöchentliche Aufgaben teilen.
+"""Putzplan-Termine einer Woche als Aufgaben, die je eine Person bekommen.
 
 Der Kalender bleibt die Quelle. Gespeichert wird nur die Zuteilung je Termin der Woche:
-{schluessel: {titel, person, erledigt}}.
+{schluessel: {titel, person, erledigt}}. Lange Aufgaben (selten, einmalig) sind nur markiert.
 """
 
 from __future__ import annotations
@@ -32,9 +32,9 @@ def termin_schluessel(uid: str | None, recurrence_id: str | None, start: str, ti
     return f"{uid or titel}|{recurrence_id or start}"
 
 
-def einteilen(termine: list[dict], zuteilungen: dict) -> dict:
-    """termine: [{titel, uid, recurrence_id, rrule, start}] -> {lang: [...], woechentlich: [...]}."""
-    lang, woechentlich = [], []
+def einteilen(termine: list[dict], zuteilungen: dict) -> list[dict]:
+    """termine: [{titel, uid, recurrence_id, rrule, start}] -> Aufgaben nach Datum, jede verteilbar."""
+    aufgaben = []
     for t in sorted(termine, key=lambda t: (t["start"], t["titel"])):
         key = termin_schluessel(t.get("uid"), t.get("recurrence_id"), t["start"], t["titel"])
         z = zuteilungen.get(key, {})
@@ -44,9 +44,10 @@ def einteilen(termine: list[dict], zuteilungen: dict) -> dict:
             "datum": t["start"][:10],
             "person": z.get("person"),
             "erledigt": bool(z.get("erledigt")),
+            "lang": ist_lang(t.get("rrule")),
         }
-        (lang if ist_lang(t.get("rrule")) else woechentlich).append(eintrag)
-    return {"lang": lang, "woechentlich": woechentlich}
+        aufgaben.append(eintrag)
+    return aufgaben
 
 
 def zuteilung_aendern(alt: dict, aenderung: dict, personen: list[str]) -> dict:
