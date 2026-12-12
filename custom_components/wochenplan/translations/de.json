@@ -1,0 +1,23 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Wochenplan einrichten",
+        "description": "Wer plant mit, und welche Kalender gehören dazu? Personen, Kalender und Vorrat lassen sich später auf der Planungsseite unter Einstellungen ändern.",
+        "data": {
+          "person1": "Erste Person",
+          "kalender1": "Kalender der ersten Person",
+          "person2": "Zweite Person",
+          "kalender2": "Kalender der zweiten Person",
+          "putzplan": "Putzplan-Kalender"
+        }
+      }
+    },
+    "error": {
+      "name_fehlt": "Bitte mindestens die erste Person eintragen."
+    },
+    "abort": {
+      "single_instance_allowed": "Der Wochenplan ist schon eingerichtet."
+    }
+  }
+}

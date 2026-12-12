@@ -1,0 +1,23 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Set up Wochenplan",
+        "description": "Who plans along, and which calendars belong to them? People, calendars and pantry items can be changed later on the planning page under settings.",
+        "data": {
+          "person1": "First person",
+          "kalender1": "Calendar of the first person",
+          "person2": "Second person",
+          "kalender2": "Calendar of the second person",
+          "putzplan": "Cleaning calendar"
+        }
+      }
+    },
+    "error": {
+      "name_fehlt": "Please enter at least the first person."
+    },
+    "abort": {
+      "single_instance_allowed": "Wochenplan is already set up."
+    }
+  }
+}
