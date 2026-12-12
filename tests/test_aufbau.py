@@ -52,3 +52,12 @@ def test_uebersetzungen_vollstaendig():
 def test_fach_kennt_kein_home_assistant():
     for datei in (KOMPONENTE / "fach").glob("*.py"):
         assert "homeassistant" not in lies(datei), datei.name
+
+
+def test_befehle_nutzen_keine_reservierten_felder():
+    # "id" und "type" gehören dem WebSocket-Protokoll; ein Feld so zu nennen überschreibt die Nachrichtennummer
+    ws = lies(KOMPONENTE / "websocket.py")
+    felder = re.findall(r'vol\.(?:Required|Optional)\("([a-z_]+)"\)', ws)
+    assert "id" not in felder
+    js = lies(KOMPONENTE / "frontend" / "wochenplan-panel.js")
+    assert not re.search(r'_ws\("[a-z_]+",\s*\{\s*(?:id|type)\s*:', js)

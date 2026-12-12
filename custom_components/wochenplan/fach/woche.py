@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
-from .zutaten import Zutat, ist_vorrat, skalieren, zeilen_lesen, zusammenzaehlen
+from .zutaten import Zutat, ist_vorrat, skalieren, zeilen_lesen, zum_einkaufen, zusammenzaehlen
 
 ARTEN = ("leer", "gericht", "reste", "auswaerts", "frei")
 ART_TEXT = {"leer": "Nicht geplant", "reste": "Reste", "auswaerts": "Auswärts", "frei": "Frei"}
@@ -142,7 +142,7 @@ def einkauf_vorschau(tage: dict, rezepte: dict, datum: date, vorrat: list[str]) 
             eintraege.append((skalieren(Zutat.aus_dict(z), faktor), rezept["name"]))
     posten = [
         {"text": p.text, "name": p.name, "vorrat": ist_vorrat(p.name, vorrat), "gerichte": p.gerichte}
-        for p in zusammenzaehlen(eintraege)
+        for p in map(zum_einkaufen, zusammenzaehlen(eintraege))
     ]
     posten.sort(key=lambda p: (p["vorrat"], p["name"].lower()))
     return {

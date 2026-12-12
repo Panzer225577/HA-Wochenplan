@@ -579,7 +579,7 @@ class WochenplanPanel extends HTMLElement {
         }
         case "rezept-loeschen":
           if (!confirm("Rezept löschen? Tage, an denen es geplant ist, werden leer.")) break;
-          await this._ws("rezept_loeschen", { id: daten.id });
+          await this._ws("rezept_loeschen", { rezept_id: daten.id });
           this._dialog = null;
           await this._basisNeu();
           await this._wocheLaden();

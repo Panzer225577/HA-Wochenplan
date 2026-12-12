@@ -5,6 +5,7 @@ Reine Logik ohne Home Assistant, damit sie sich ohne laufendes System testen lä
 
 from __future__ import annotations
 
+import math
 import re
 from dataclasses import dataclass, field
 
@@ -56,6 +57,10 @@ GRUNDEINHEIT = {
     "cl": ("ml", 10.0),
     "dl": ("ml", 100.0),
 }
+
+# Einheiten, die man nur ganz kaufen kann; "" steht für Stück ohne Einheit ("2 Zwiebeln")
+GANZ_KAUFEN = {"", "Stück", "Dose", "Tüte", "Flasche", "Becher", "Pck.", "Glas", "Bund", "Kopf", "Knolle",
+               "Netz", "Rolle", "Beutel", "Würfel", "Stange", "Schale"}
 
 _ZAHL = r"\d+(?:[.,]\d+)?"
 _MENGE = re.compile(
@@ -202,6 +207,13 @@ def zusammenzaehlen(eintraege: list[tuple[Zutat, str]]) -> list[Posten]:
         if gericht and gericht not in p.gerichte:
             p.gerichte.append(gericht)
     return sorted(posten.values(), key=lambda p: (p.schluessel, p.einheit))
+
+
+def zum_einkaufen(p: Posten) -> Posten:
+    """Packungen und Stückzahlen auf ganze aufrunden: 0,5 Tüte -> 1 Tüte, 2,5 Dosen -> 3."""
+    if p.menge is not None and p.einheit in GANZ_KAUFEN:
+        p.menge = float(math.ceil(p.menge - 0.01))
+    return p
 
 
 def ist_vorrat(name: str, vorrat: list[str]) -> bool:

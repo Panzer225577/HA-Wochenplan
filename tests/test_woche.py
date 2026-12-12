@@ -82,7 +82,7 @@ def test_einkauf_vorschau_rechnet_portionen_um(rezepte):
     texte = [p["text"] for p in v["posten"]]
     assert v["von"] == "2026-12-14" and v["bis"] == "2026-12-16"
     assert "250 g Nudeln" in texte  # 500 g für 4, geplant 2
-    assert "2,5 Dose Tomaten" in texte  # 0,5 + 2
+    assert "3 Dose Tomaten" in texte  # 0,5 + 2, aufgerundet
     assert texte[-1] == "Salz"  # Vorrat ans Ende
     assert v["posten"][-1]["vorrat"] is True
     assert v["gerichte"] == ["Nudeln", "Suppe"]
@@ -145,3 +145,9 @@ def test_zuteilung_aendern():
     assert zuteilung_aendern(z, {"person": None}, PERSONEN)["person"] is None
     with pytest.raises(ValueError):
         zuteilung_aendern(z, {"person": "zusammen"}, PERSONEN)
+
+
+def test_einkauf_rundet_packungen_auf_aber_nicht_gramm(rezepte):
+    rezepte["x"] = rezept_pruefen({"name": "X", "portionen": 8, "zutaten": "1 Tüte Nachos\n1 Eisbergsalat\n250 g Gouda"}, "x")
+    v = einkauf_vorschau({"2026-12-14": {"art": "gericht", "rezept_id": "x", "portionen": 2}}, rezepte, MO, [])
+    assert sorted(p["text"] for p in v["posten"]) == ["1 Eisbergsalat", "1 Tüte Nachos", "62,5 g Gouda"]

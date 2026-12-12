@@ -1,6 +1,4 @@
 # TODO Wochenplan
 
-- [ ] Installieren über den Marketplace (privates Repo; klappt das nicht, Repo öffentlich stellen), einrichten, live prüfen
-- [ ] Automation „Wochenplan: Sonntagserinnerung“ (So 18 Uhr, beide Handys, nur wenn `sensor.wochenplan_offen` > 0) anlegen
-- [ ] Automation „Putzplan: Samstagserinnerung“ deaktivieren (nicht löschen)
-- [ ] Karte `custom:wochenplan-heute-card` auf die Startseite der Zentrale
+- [ ] 0.1.1 im Marketplace aktualisieren und neu starten (Rezept löschen ging in 0.1.0 nicht: Feld `id` ist im WebSocket vergeben)
+- [ ] Danach das Testrezept „Nacho-Salat“ löschen, falls es nicht gebraucht wird

@@ -68,7 +68,7 @@ async def _rezept_speichern(plan: Wochenplan, msg: dict) -> dict:
 
 
 async def _rezept_loeschen(plan: Wochenplan, msg: dict) -> dict:
-    await plan.async_rezept_loeschen(msg["id"])
+    await plan.async_rezept_loeschen(msg["rezept_id"])
     return {}
 
 
@@ -115,7 +115,7 @@ BEFEHLE = [
         _aufgabe,
     ),
     _befehl("rezept_speichern", {vol.Required("rezept"): dict}, _rezept_speichern),
-    _befehl("rezept_loeschen", {vol.Required("id"): str}, _rezept_loeschen),
+    _befehl("rezept_loeschen", {vol.Required("rezept_id"): str}, _rezept_loeschen),
     _befehl("rezepte_importieren", {vol.Required("links"): [str]}, _importieren),
     _befehl("einkauf_vorschau", {vol.Required("datum"): str}, _vorschau),
     _befehl("einkauf_uebernehmen", {vol.Required("posten"): [str]}, _uebernehmen),
