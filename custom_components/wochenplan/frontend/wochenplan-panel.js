@@ -85,6 +85,12 @@ main { padding:16px 12px 96px; max-width:1280px; margin:0 auto; }
 .schilder { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:6px; }
 .schild { min-height:36px; padding:0 8px; white-space:nowrap; border:2px solid var(--linie); background:none; font-weight:700; display:inline-flex; align-items:center; }
 .schild.an { background:var(--tinte); color:var(--papier); }
+.schild.zu { border-style:dashed; color:var(--leise); border-color:var(--leise); cursor:default; }
+.tour + .tour { border-top:2px solid var(--linie); margin-top:12px; padding-top:12px; }
+.tour .tage { display:grid; grid-template-columns:repeat(7, 1fr); gap:4px; margin:6px 0; }
+.tour .tage .schild { justify-content:center; padding:0; }
+.abdeckung { margin:6px 0 0; }
+.abdeckung b { font-weight:700; }
 .schild.frisch { animation:druck .2s cubic-bezier(.2,.7,.2,1); }
 @keyframes druck { from { clip-path:inset(0 0 100% 0); } to { clip-path:inset(0 0 0 0); } }
 .leer-wert { color:var(--leise); font-weight:400; }
@@ -133,11 +139,14 @@ main { padding:16px 12px 96px; max-width:1280px; margin:0 auto; }
 .posten label { display:flex; align-items:center; gap:10px; flex:1; min-height:40px; }
 .posten small { display:block; color:var(--leise); font-size:inherit; }
 .posten.erledigt .titel { text-decoration:line-through; color:var(--leise); }
-.schleier { position:fixed; inset:0; z-index:10; background:rgba(10,10,12,.6); display:flex; align-items:flex-end; justify-content:center; }
-.dialog { position:relative; background:var(--papier); width:100%; max-width:640px; max-height:90vh; display:flex; flex-direction:column; }
-.dialog::before { content:""; position:absolute; left:0; right:0; top:-6px; height:6px; background:var(--papier);
-  -webkit-mask:${ZACKEN} repeat-x; mask:${ZACKEN} repeat-x; transform:scaleY(-1); }
-@media (min-width:700px) { .schleier { align-items:center; } }
+.schleier { position:fixed; inset:0; z-index:10; background:rgba(10,10,12,.6); display:flex; align-items:center; justify-content:center;
+  padding:calc(24px + env(safe-area-inset-top)) 10px calc(72px + env(safe-area-inset-bottom)); }
+.dialog { position:relative; background:var(--papier); width:100%; max-width:640px; max-height:100%; display:flex; flex-direction:column; }
+.dialog::before, .dialog::after { content:""; position:absolute; left:0; right:0; height:6px; background:var(--papier);
+  -webkit-mask:${ZACKEN} repeat-x; mask:${ZACKEN} repeat-x; }
+.dialog::before { top:-6px; transform:scaleY(-1); }
+.dialog::after { bottom:-6px; }
+@media (min-width:700px) { .schleier { padding:24px; } }
 .dialog header { display:flex; align-items:center; gap:8px; padding:8px 8px 8px 16px; border-bottom:2px solid var(--linie); }
 .dialog header h2 { flex:1; margin:0; font-size:15px; font-weight:800; }
 .dialog .inhalt { padding:14px 16px; overflow:auto; }
@@ -148,7 +157,7 @@ main { padding:16px 12px 96px; max-width:1280px; margin:0 auto; }
 .zubereitung { white-space:pre-wrap; line-height:1.55; }
 .ok { font-weight:800; } .fehler { color:var(--rot); font-weight:800; }
 a { color:var(--tinte); text-underline-offset:3px; }
-.toast { position:fixed; left:50%; bottom:24px; transform:translateX(-50%); z-index:20; background:var(--tinte); color:var(--papier);
+.toast { position:fixed; left:50%; bottom:calc(80px + env(safe-area-inset-bottom)); transform:translateX(-50%); z-index:20; background:var(--tinte); color:var(--papier);
   padding:12px 18px; max-width:90vw; font-weight:700; animation:hoch .2s cubic-bezier(.2,.7,.2,1); }
 @keyframes hoch { from { transform:translate(-50%, 12px); opacity:0; } }
 @media (prefers-reduced-motion:reduce) { .schild.frisch, .toast { animation:none; } }
@@ -341,7 +350,8 @@ class WochenplanPanel extends HTMLElement {
     const nichtAktuell = start !== this._basis.wochenstart;
     const ohneEssen = tage.filter((iso) => this._woche.tage[iso].art === "leer").length;
     const frei = this._woche.aufgaben.filter((a) => !a.person).length;
-    const stand = [ohneEssen ? `${ohneEssen} ${ohneEssen === 1 ? "Tag" : "Tage"} ohne Essen` : "", frei ? `${frei} Aufgabe${frei === 1 ? "" : "n"} frei` : ""]
+    const touren = this._woche.einkaeufe.touren.length;
+    const stand = [touren ? "" : "kein Einkauf", ohneEssen ? `${ohneEssen} ${ohneEssen === 1 ? "Tag" : "Tage"} ohne Essen` : "", frei ? `${frei} Aufgabe${frei === 1 ? "" : "n"} frei` : ""]
       .filter(Boolean)
       .join(" · ");
     return `
@@ -354,8 +364,62 @@ class WochenplanPanel extends HTMLElement {
       </div>
       <div class="raster">
         ${tage.map((iso) => this._tagHtml(iso, iso === heute)).join("")}
+        ${this._einkaeufeHtml()}
         ${this._aufgabenHtml()}
       </div>`;
+  }
+
+  _personName(id) {
+    return this._mitZusammen.find((p) => p.id === id)?.name || id;
+  }
+
+  _zeitraumText(von, bis) {
+    const tag = (iso) => `${wochentag(iso)} ${datumKurz(iso)}`;
+    return von === bis ? tag(von) : `${tag(von)} bis ${tag(bis)}`;
+  }
+
+  _einkaeufeHtml() {
+    const { touren, ungedeckt } = this._woche.einkaeufe;
+    const tage = Object.keys(this._woche.tage).sort();
+    const belegt = new Set(touren.map((t) => t.datum));
+    const zeilen = touren
+      .map((t, i) => {
+        const d = `data-datum="${t.datum}"`;
+        const abdeckung = t.gerichte.length
+          ? `Für ${this._zeitraumText(t.von, t.bis)}: <b>${esc(t.gerichte.join(", "))}</b>`
+          : `Für ${this._zeitraumText(t.von, t.bis)} ist noch kein Gericht mit Rezept geplant.`;
+        return `
+        <div class="tour">
+          <div class="kopfzeile v"><span>${i + 1}. Einkauf</span><span>${wochentag(t.datum)} ${datumKurz(t.datum)}</span></div>
+          <div class="tage">${tage
+            .map((iso) => {
+              const anderer = belegt.has(iso) && iso !== t.datum;
+              return anderer
+                ? `<span class="schild zu v" aria-hidden="true">${wochentag(iso)}</span>`
+                : this._schild(wochentag(iso), iso === t.datum, `data-aktion="tour-tag" data-alt="${t.datum}" data-datum="${iso}" aria-label="Einkauf am ${wochentag(iso)} ${datumKurz(iso)}"`, `tour-tag|${iso}`);
+            })
+            .join("")}</div>
+          <div class="personen"><span class="v">Wer</span><div class="schilder">${this._mitZusammen
+            .map((p) => this._schild(p.name, t.person === p.id, `data-aktion="tour-person" data-person="${esc(p.id)}" ${d}`, `tour-person|${t.datum}|${p.id}`))
+            .join("")}</div></div>
+          <p class="abdeckung">${abdeckung}${t.ohne_rezept ? ` <span class="leise">(${t.ohne_rezept} ${t.ohne_rezept === 1 ? "Gericht" : "Gerichte"} ohne Rezept)</span>` : ""}</p>
+          <div class="werkzeug" style="margin:10px 0 0">
+            <button class="knopf v" style="flex:1" data-aktion="einkauf-vorschau" ${d} ${t.gerichte.length ? "" : "disabled"}>${symbol("cart-arrow-down")} Zutaten auf die Liste</button>
+            <button class="quadrat" style="height:44px;width:44px" data-aktion="tour-weg" ${d} aria-label="Einkauf am ${wochentag(t.datum)} entfernen">${symbol("close")}</button>
+          </div>
+        </div>`;
+      })
+      .join("");
+    const frei = ungedeckt.length
+      ? `<p class="hinweis" style="margin-top:12px">${ungedeckt.map((iso) => wochentag(iso)).join(", ")}: Gericht geplant, aber kein Einkauf davor.</p>`
+      : "";
+    return `
+      <section class="bon"><div class="innen">
+        <div class="kopfzeile v"><span>Einkauf</span><span>KW ${kalenderwoche(this._woche.start)}</span></div>
+        ${touren.length ? zeilen : `<p class="hinweis">Noch kein Einkauf in dieser Woche. Ein Einkauf deckt alle Tage bis vor den nächsten ab.</p>`}
+        ${frei}
+        <button class="knopf zweit breit v" data-aktion="tour-neu" ${touren.length >= 7 ? "disabled" : ""}>${symbol("plus")} ${touren.length ? "Weiterer Einkauf" : "Einkauf planen"}</button>
+      </div></section>`;
   }
 
   _aufgabenHtml() {
@@ -426,10 +490,7 @@ class WochenplanPanel extends HTMLElement {
                    .join("")}</div></div>`
               : ""
           }
-          <div class="personen"><span class="v">Einkauf</span><div class="schilder">${this._mitZusammen
-            .map((p) => this._schild(p.name, tag.einkauf === p.id, `data-aktion="einkauf" data-person="${esc(p.id)}" ${d}`, `einkauf|${iso}|${p.id}`))
-            .join("")}</div></div>
-          ${tag.einkauf ? `<button class="knopf zweit breit v" data-aktion="einkauf-vorschau" ${d}>${symbol("cart-arrow-down")} Zutaten auf die Liste</button>` : ""}
+          ${tag.einkauf ? `<div class="zeile"><span class="v">Einkauf</span><span class="pkt"></span><span class="schild an v">${esc(this._personName(tag.einkauf))}</span></div>` : ""}
         </div>
       </section>`}`;
   }
@@ -646,8 +707,9 @@ class WochenplanPanel extends HTMLElement {
   }
 
   async _tag(datum, felder) {
-    const tag = await this._ws("tag", { datum, ...felder });
+    const { einkaeufe, ...tag } = await this._ws("tag", { datum, ...felder });
     this._woche.tage[datum] = tag;
+    if (einkaeufe) this._woche.einkaeufe = einkaeufe;
     this._zeichnen();
   }
 
@@ -700,8 +762,34 @@ class WochenplanPanel extends HTMLElement {
         case "portionen":
           await this._tag(daten.datum, { portionen: Math.max(1, tag.portionen + Number(daten.schritt)) });
           break;
+        case "tour-neu": {
+          const tage = Object.keys(this._woche.tage).sort();
+          const belegt = new Set(this._woche.einkaeufe.touren.map((t) => t.datum));
+          const ab = tage.some((iso) => iso >= this._basis.heute) ? this._basis.heute : tage[0];
+          const datum = tage.find((iso) => iso >= ab && !belegt.has(iso)) || tage.find((iso) => !belegt.has(iso));
+          if (!datum) break;
+          const ich = (this._hass.user?.name || "").toLowerCase();
+          const person = (this._personen.find((p) => p.name.toLowerCase() === ich) || this._personen[0])?.id;
+          this._frisch = `tour-tag|${datum}`;
+          await this._tag(datum, { einkauf: person });
+          break;
+        }
+        case "tour-tag": {
+          if (daten.alt === daten.datum) break;
+          const person = this._woche.tage[daten.alt].einkauf;
+          this._frisch = `tour-tag|${daten.datum}`;
+          await this._tag(daten.datum, { einkauf: person });
+          await this._tag(daten.alt, { einkauf: null });
+          break;
+        }
+        case "tour-person":
+          this._frisch = `tour-person|${daten.datum}|${daten.person}`;
+          await this._tag(daten.datum, { einkauf: daten.person });
+          break;
+        case "tour-weg":
+          await this._tag(daten.datum, { einkauf: null });
+          break;
         case "koch":
-        case "einkauf":
           this._frisch = `${a}|${daten.datum}|${daten.person}`;
           await this._tag(daten.datum, { [a]: tag[a] === daten.person ? null : daten.person });
           break;

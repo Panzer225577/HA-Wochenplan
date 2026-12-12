@@ -4,6 +4,7 @@ import pytest
 
 from fach.putzplan import einteilen, ist_lang, termin_schluessel, zuteilung_aendern
 from fach.woche import (
+    einkaeufe,
     einkauf_vorschau,
     einkaufszeitraum,
     gericht_text,
@@ -157,3 +158,32 @@ def test_einkauf_rundet_packungen_auf_aber_nicht_gramm(rezepte):
     rezepte["x"] = rezept_pruefen({"name": "X", "portionen": 8, "zutaten": "1 Tüte Nachos\n1 Eisbergsalat\n250 g Gouda"}, "x")
     v = einkauf_vorschau({"2026-12-14": {"art": "gericht", "rezept_id": "x", "portionen": 2}}, rezepte, MO, [])
     assert sorted(p["text"] for p in v["posten"]) == ["1 Eisbergsalat", "1 Tüte Nachos", "62,5 g Gouda"]
+
+
+def test_einkaeufe_der_woche(rezepte):
+    tage = {
+        "2026-12-12": {"art": "gericht", "einkauf": "bea"},  # Samstag der Vorwoche deckt Mo ab
+        "2026-12-14": {"art": "gericht", "rezept_id": "nudeln"},
+        "2026-12-15": {"art": "gericht", "rezept_id": "suppe", "einkauf": "alex"},
+        "2026-12-16": {"art": "gericht"},
+        "2026-12-17": {"art": "reste"},
+        "2026-12-18": {"art": "gericht", "rezept_id": "nudeln", "einkauf": "zusammen"},
+        "2026-12-19": {"art": "gericht", "rezept_id": "suppe"},
+    }
+    e = einkaeufe(tage, rezepte, MO)
+    assert [(t["datum"], t["person"]) for t in e["touren"]] == [("2026-12-15", "alex"), ("2026-12-18", "zusammen")]
+    erste = e["touren"][0]
+    assert (erste["von"], erste["bis"]) == ("2026-12-15", "2026-12-17")
+    assert erste["gerichte"] == ["Suppe"] and erste["ohne_rezept"] == 1
+    assert e["touren"][1]["bis"] == "2026-12-19"
+    assert e["ungedeckt"] == []
+
+
+def test_einkaeufe_meldet_ungedeckte_tage(rezepte):
+    tage = {
+        "2026-12-14": {"art": "gericht", "rezept_id": "nudeln"},
+        "2026-12-16": {"art": "gericht", "rezept_id": "suppe", "einkauf": "alex"},
+    }
+    e = einkaeufe(tage, rezepte, MO)
+    assert e["ungedeckt"] == ["2026-12-14"]
+    assert einkaeufe({}, rezepte, MO) == {"touren": [], "ungedeckt": []}

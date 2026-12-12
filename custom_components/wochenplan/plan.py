@@ -165,6 +165,7 @@ class Wochenplan:
             "tage": tage,
             "termine": await self.async_persoenliche_termine(start),
             "aufgaben": await self.async_putzplan(start),
+            "einkaeufe": woche.einkaeufe(self.tage, self.rezepte, start),
         }
 
     def tag_zusammenfassung(self, tag: date) -> dict:
@@ -192,12 +193,13 @@ class Wochenplan:
     # ---------- Ändern ----------
 
     async def async_tag_setzen(self, iso: str, aenderung: dict) -> dict:
-        date.fromisoformat(iso)
+        """Gibt den neuen Tag und die Einkaufstouren seiner Woche zurück (ein Gericht ändert, was eine Tour abdeckt)."""
+        tag = date.fromisoformat(iso)
         alt = woche.tag_holen(self.tage, iso, self.einstellungen.get("standard_portionen", 2))
         neu = woche.tag_aendern(alt, aenderung, self.rezepte, self.personen_ids)
         self.tage[iso] = neu
         await self.async_speichern()
-        return neu
+        return {**neu, "einkaeufe": woche.einkaeufe(self.tage, self.rezepte, woche.wochenstart(tag))}
 
     async def async_aufgabe_setzen(self, start: str, schluessel: str, aenderung: dict) -> dict:
         date.fromisoformat(start)

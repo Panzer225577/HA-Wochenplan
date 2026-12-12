@@ -153,6 +153,48 @@ def einkauf_vorschau(tage: dict, rezepte: dict, datum: date, vorrat: list[str]) 
     }
 
 
+def einkaeufe(tage: dict, rezepte: dict, start: date) -> dict:
+    """Die Einkaufstouren der Woche ab `start` und was jede abdeckt.
+
+    Eine Tour ist ein Tag mit `einkauf`; sie deckt die Tage bis vor die nächste Tour ab.
+    `ungedeckt`: Tage der Woche mit Gericht, vor denen keine Tour liegt (auch keine aus der Vorwoche).
+    """
+    touren = []
+    for d in tage_der_woche(start):
+        tag = tage.get(d.isoformat(), {})
+        if not tag.get("einkauf"):
+            continue
+        zeitraum = einkaufszeitraum(tage, d)
+        gerichte, ohne_rezept = [], 0
+        for z in zeitraum:
+            t = tage.get(z.isoformat(), {})
+            if t.get("art") != "gericht":
+                continue
+            rezept = rezepte.get(t.get("rezept_id") or "")
+            if rezept:
+                gerichte.append(rezept["name"])
+            else:
+                ohne_rezept += 1
+        touren.append(
+            {
+                "datum": d.isoformat(),
+                "person": tag["einkauf"],
+                "von": zeitraum[0].isoformat(),
+                "bis": zeitraum[-1].isoformat(),
+                "gerichte": gerichte,
+                "ohne_rezept": ohne_rezept,
+            }
+        )
+
+    def gedeckt(d: date) -> bool:
+        return any(tage.get((d - timedelta(days=i)).isoformat(), {}).get("einkauf") for i in range(LAENGSTER_EINKAUF))
+
+    ungedeckt = [
+        d.isoformat() for d in tage_der_woche(start) if tage.get(d.isoformat(), {}).get("art") == "gericht" and not gedeckt(d)
+    ]
+    return {"touren": touren, "ungedeckt": ungedeckt}
+
+
 def gericht_text(tag: dict, rezepte: dict) -> str:
     if tag.get("art") == "gericht":
         rezept = rezepte.get(tag.get("rezept_id") or "")
