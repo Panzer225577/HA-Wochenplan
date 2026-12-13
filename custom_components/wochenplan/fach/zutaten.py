@@ -9,6 +9,8 @@ import math
 import re
 from dataclasses import dataclass, field
 
+from .vorrat import IMMER_DA
+
 BRUECHE = {"½": 0.5, "¼": 0.25, "¾": 0.75, "⅓": 1 / 3, "⅔": 2 / 3, "⅛": 0.125}
 
 # Schreibweise (klein, ohne Punkt und Pluralendung) -> angezeigte Einheit
@@ -219,5 +221,5 @@ def zum_einkaufen(p: Posten) -> Posten:
 def ist_vorrat(name: str, vorrat: list[str]) -> bool:
     """True, wenn ein Wort der Zutat ein Vorratsbegriff ist oder darauf endet ('Olivenöl' -> 'Öl')."""
     woerter = re.findall(r"[a-zäöüß]+", schluessel(name))
-    begriffe = [v.strip().lower() for v in vorrat if v and v.strip()]
+    begriffe = [v.strip().lower() for v in [*vorrat, *IMMER_DA] if v and v.strip()]
     return any(w == b or w.endswith(b) for w in woerter for b in begriffe)

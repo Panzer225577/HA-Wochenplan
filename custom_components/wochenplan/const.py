@@ -1,14 +1,14 @@
 """Konstanten des Wochenplans."""
 
 DOMAIN = "wochenplan"
-VERSION = "0.5.0"  # gleich mit manifest.json, der Test hält es fest
+VERSION = "0.6.0"  # gleich mit manifest.json, der Test hält es fest
 SIGNAL_GEAENDERT = "wochenplan_geaendert"
 SPEICHER_SCHLUESSEL = "wochenplan"
 SPEICHER_VERSION = 1
 PANEL_PFAD = "wochenplan"
 STATISCH_URL = "/wochenplan_statisch"
 ZUSAMMEN = "zusammen"
-STANDARD_VORRAT = ["Salz", "Pfeffer", "Öl", "Zucker", "Wasser"]
+STANDARD_VORRAT = ["Salz", "Pfeffer", "Öl", "Zucker", "Kaffee", "Klopapier", "Spülmaschinentabs", "Waschmittel"]
 STANDARD_KATEGORIEN = ["Nudeln", "Aufläufe", "Pfanne", "Suppen & Eintöpfe", "Ofen", "Reis & Bowls", "Salate", "Backen", "Snacks"]
 # Reihenfolge = Weg durch den Supermarkt; in den Einstellungen änderbar
 STANDARD_ABTEILUNGEN = [
@@ -31,7 +31,7 @@ STANDARD_ABTEILUNGEN = [
     {"name": "Nudeln, Reis & Trockenes", "begriffe": [
         "Nudel", "Spaghetti", "Penne", "Fusilli", "Tagliatelle", "Lasagneplatte", "Makkaroni", "Reis", "Couscous",
         "Bulgur", "Linse", "Quinoa", "Mehl", "Zucker", "Backpulver", "Vanillezucker", "Haferflocken", "Paniermehl",
-        "Semmelbrösel", "Stärke", "Nuss", "Nüsse", "Mandel", "Walnuss", "Rosine", "Müsli", "Schokolade", "Kakao"]},
+        "Semmelbrösel", "Stärke", "Kaffee", "Tee", "Nuss", "Nüsse", "Mandel", "Walnuss", "Rosine", "Müsli", "Schokolade", "Kakao"]},
     {"name": "Konserven & Soßen", "begriffe": [
         "Tomatenmark", "passierte Tomate", "gehackte Tomate", "stückige Tomate", "Dosentomate", "Mais", "Kidneybohne",
         "Kichererbse", "Thunfisch", "Kokosmilch", "Brühe", "Fond", "Senf", "Ketchup", "Mayonnaise", "Sojasoße",

@@ -31,6 +31,8 @@ function zahlText(n) {
   if (Math.abs(n - Math.round(n)) < 0.01) return String(Math.round(n));
   return n.toFixed(2).replace(/0+$/, "").replace(/\.$/, "").replace(".", ",");
 }
+// Vergleich von Vorratsartikel und Posten: Leerzeichen und Groß-/Kleinschreibung egal
+const artikel = (text) => String(text || "").trim().replace(/\s+/g, " ").toLowerCase();
 const symbol = (name) => `<ha-icon icon="mdi:${name}"></ha-icon>`;
 
 // Zackenkante des Bons: Dreiecke als Maske, Farbe kommt aus --papier.
@@ -93,6 +95,7 @@ main { padding:16px 12px 96px; max-width:1280px; margin:0 auto; }
 .abdeckung b { font-weight:700; }
 .schild.frisch { animation:druck .2s cubic-bezier(.2,.7,.2,1); }
 @keyframes druck { from { clip-path:inset(0 0 100% 0); } to { clip-path:inset(0 0 0 0); } }
+.schilder.vorrat { justify-content:flex-start; margin:4px 0 2px; }
 .leer-wert { color:var(--leise); font-weight:400; }
 .zahl { min-width:28px; text-align:center; font-weight:700; }
 .quadrat { width:40px; height:40px; border:2px solid var(--linie); background:none; display:grid; place-items:center; padding:0; }
@@ -520,8 +523,25 @@ class WochenplanPanel extends HTMLElement {
           }</span></label>
         <button class="symbol" data-aktion="posten-weg" data-uid="${esc(p.uid)}" aria-label="${esc(p.summary)} löschen">${symbol("close")}</button>
       </div>`;
+    const vorrat = this._basis.einstellungen.vorrat || [];
+    const knapp = new Set(offen.map((p) => artikel(p.summary)));
+    const kacheln = vorrat
+      .map((v) => {
+        const k = knapp.has(artikel(v));
+        return `<button class="schild ${k ? "an" : ""}" data-aktion="vorrat" data-name="${esc(v)}" aria-pressed="${k}">${esc(v)}${k ? `&nbsp;<span class="v">knapp</span>` : ""}</button>`;
+      })
+      .join("");
+    const anzahlKnapp = vorrat.filter((v) => knapp.has(artikel(v))).length;
     return `
       <div class="raster">
+      <section class="bon"><div class="innen">
+        <div class="kopfzeile v"><span>Vorrat</span><span>${anzahlKnapp ? `${anzahlKnapp} knapp` : "alles da"}</span></div>
+        ${
+          vorrat.length
+            ? `<div class="schilder vorrat">${kacheln}</div><p class="hinweis">Antippen, wenn etwas knapp wird: Es kommt auf die Einkaufsliste. Abhaken im Laden macht es wieder „da“.</p>`
+            : `<p class="hinweis">Noch kein Vorrat. In den Einstellungen eintragen, was ihr immer im Haus habt.</p>`
+        }
+      </div></section>
       <section class="bon"><div class="innen">
         <div class="kopfzeile v"><span>Einkaufsliste</span><span>${offen.length} offen</span></div>
         <div class="neu"><input id="neu-posten" placeholder="Was fehlt noch?" value="${esc(this._neuText)}" data-eingabe="neu" enterkeyhint="done" aria-label="Neuer Posten">
@@ -638,7 +658,7 @@ class WochenplanPanel extends HTMLElement {
         <label class="feld">Kalender${this._kalenderAuswahl("putzplan", e.putzplan)}</label>
         <div class="abschnitt v">Essen</div>
         <label class="feld">Standardportionen<input name="standard_portionen" type="number" min="1" max="50" value="${esc(e.standard_portionen)}"></label>
-        <label class="feld">Vorrat (eine Zutat je Zeile, kommt nicht auf die Einkaufsliste)<textarea name="vorrat">${esc(e.vorrat.join("\n"))}</textarea></label>
+        <label class="feld">Vorrat: was ihr immer im Haus habt, ein Artikel je Zeile. Steht im Einkauf als Kachel; als Zutat wird es beim Übertragen abgewählt<textarea name="vorrat">${esc(e.vorrat.join("\n"))}</textarea></label>
         <label class="feld">Kategorien der Rezepte (eine je Zeile, in dieser Reihenfolge)<textarea name="kategorien">${esc((e.kategorien || []).join("\n"))}</textarea></label>
         <div class="abschnitt v">Einkaufsliste</div>
         <label class="feld">Abteilungen in der Reihenfolge eures Wegs durch den Markt, je Zeile „Abteilung: Begriff, Begriff“. Was nirgends passt, steht am Ende.<textarea name="abteilungen" rows="12">${esc(
@@ -934,6 +954,12 @@ class WochenplanPanel extends HTMLElement {
         case "posten-neu":
           await this._postenNeu();
           break;
+        case "vorrat": {
+          const offen = (this._liste || []).filter((p) => p.status !== "completed" && artikel(p.summary) === artikel(daten.name));
+          if (offen.length) await this._todo("remove_item", { item: offen.map((p) => p.uid) });
+          else await this._todo("add_item", { item: daten.name, description: "Vorrat" });
+          break;
+        }
         case "posten-weg":
           await this._todo("remove_item", { item: [daten.uid] });
           break;

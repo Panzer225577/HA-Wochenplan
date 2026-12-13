@@ -8,8 +8,9 @@ Erweiterung für Home Assistant: Essen, Einkauf und Putzaufgaben der Woche plane
 - **Woche Montag bis Sonntag**: je Tag Gericht, Reste, Auswärts oder Frei, Portionen, wer kocht (eine Person oder zusammen). Termine aus den Kalendern der Personen stehen beim Tag.
 - **Einkauf**: Je Woche ein, zwei Einkäufe (Tag und wer). Jeder Einkauf zeigt, welche Tage und Gerichte er bis vor den nächsten abdeckt, auch über den Sonntag in die schon geplante nächste Woche; „Zutaten auf die Liste“ nimmt deren Zutaten, rechnet sie auf die geplanten Portionen um und zählt gleiche Zutaten zusammen. Vorrat (Salz, Öl …) ist abgewählt. Packungen und Stückzahlen werden auf ganze aufgerundet (0,5 Tüte → 1 Tüte), Gramm und Milliliter nicht. Vor dem Übertragen lässt sich noch abhaken.
 - **Putzplan**: Alle Aufgaben aus dem Putzplan-Kalender der Woche werden einer Person zugeteilt und abgehakt; seltene (Rhythmus ab 4 Wochen, einmalige) sind markiert. Nicht Abgehaktes steht in der nächsten Woche unter „Liegen geblieben“.
+- **Vorrat**: Was ihr immer im Haus habt (Salz, Kaffee, Klopapier …), steht im Reiter „Einkauf“ als Kachel. Antippen setzt den Artikel auf die Einkaufsliste und zeigt ihn als „knapp“; abhaken im Laden macht ihn wieder „da“, nochmal antippen nimmt ihn von der Liste. Als Zutat eines Rezepts ist er beim Übertragen abgewählt. Knappes steht in der Sonntagserinnerung.
 - **Einkaufsliste**: Reiter „Einkauf“ zeigt `todo.einkaufsliste` live: von Hand ergänzen, abhaken, einzeln oder alle erledigten löschen. Sie steht in der Reihenfolge eures Wegs durch den Supermarkt (Abteilungen mit Begriffen, in den Einstellungen änderbar); Posten aus Gerichten tragen den Namen des Gerichts als Marke.
-- **Home Assistant**: `todo.einkaufsliste` (gemeinsame Einkaufsliste, auch von Hand beschreibbar), `sensor.wochenplan_heute` (Gericht, Koch, Einkauf, Aufgaben, morgen), `sensor.wochenplan_offen` (offene Punkte der nächsten Woche, mit fertiger Nachricht), Karte `custom:wochenplan-heute-card`.
+- **Home Assistant**: `todo.einkaufsliste` (gemeinsame Einkaufsliste, auch von Hand beschreibbar), `sensor.wochenplan_heute` (Gericht, Koch, Einkauf, Aufgaben, morgen), `sensor.wochenplan_offen` (offene Punkte der nächsten Woche und knapper Vorrat, mit fertiger Nachricht), Karte `custom:wochenplan-heute-card`.
 
 ## Installieren
 
@@ -22,9 +23,9 @@ Update: Version in `manifest.json` und `const.py` erhöhen, pushen, im Marketpla
 ## Bedienung
 
 - **Woche**: Pfeile wechseln die Woche. „Essen“ antippen → Rezept wählen. Schildchen setzen Reste/Auswärts/Frei und Koch; nochmal tippen nimmt es zurück. Vergangene Tage der laufenden Woche stehen eingeklappt. Im Bon „Einkauf“ unter den Tagen: „Einkauf planen“, Tag und Person wählen, einmal „Zutaten auf die Liste“ für alle abgedeckten Tage; vor dem Übertragen lässt sich abwählen.
-- **Einkauf**: oben Neues eintragen, abhaken, „Erledigte löschen“.
+- **Einkauf**: oben Vorrat antippen, wenn etwas knapp wird; darunter Neues eintragen, abhaken, „Erledigte löschen“.
 - **Rezepte**: Neues Rezept, Per Link importieren (Kategorie für alle Links wählbar), Suche und Kategorie-Schildchen. Antippen zeigt das Rezept, „Bearbeiten“ ändert es.
-- **Einstellungen**: Personen und ihre Kalender, Putzplan-Kalender, Standardportionen, Vorrat, Kategorien, Abteilungen („Abteilung: Begriff, Begriff“ je Zeile, Reihenfolge = Weg durch den Markt).
+- **Einstellungen**: Personen und ihre Kalender, Putzplan-Kalender, Standardportionen, Vorrat (ein Artikel je Zeile), Kategorien, Abteilungen („Abteilung: Begriff, Begriff“ je Zeile, Reihenfolge = Weg durch den Markt).
 
 ## Entwicklung
 
@@ -59,3 +60,7 @@ Die Regeln liegen in `custom_components/wochenplan/fach/` und laufen ohne Home A
 - Eine Kategorie je Rezept aus einer eigenen Liste statt freier Schlagworte; die Schlagworte von Chefkoch („Käse“, „Braten“) werden nicht mehr übernommen und beim Update entfernt (13.12.2026).
 - Einkaufsliste nach Abteilung über Begriffe mit Wortende („Sahne“ trifft „Schlagsahne“), der längste Begriff gewinnt („Tomatenmark“ vor „Tomate“); Unbekanntes ans Ende. Sortiert wird beim Hinzufügen, damit auch die Liste in der Home-Assistant-App stimmt (13.12.2026).
 - Gericht am Posten in der Beschreibung des To-do-Eintrags; von Hand Eingetragenes bleibt ohne.
+- Vorrat kennt nur „da“ und „knapp“, gezählt wird nichts: Mengen pflegt niemand lange (13.12.2026).
+- Knapp heißt: steht offen auf der Einkaufsliste (gleicher Name). Kein eigener Zustand, darum kann er nicht von der Liste abweichen; Abhaken im Laden macht den Artikel von selbst wieder „da“ (13.12.2026).
+- Ein Vorrat für Kacheln und Rezepte: was immer im Haus ist, wird beim Übertragen der Zutaten abgewählt und hat eine Kachel. „Wasser“ ist fest immer da und braucht keine Kachel; beim Update fällt es aus der Liste (13.12.2026).
+- Knapper Vorrat zählt in `sensor.wochenplan_offen` mit, so kommt er ohne Änderung an der Automation in die Sonntagserinnerung.

@@ -118,6 +118,14 @@ def test_offene_punkte():
     assert o["nachricht"] == "Noch kein Essen: Sa, So\nZu verteilen: Saugen, Fenster"
 
 
+def test_offene_punkte_mit_knappem_vorrat():
+    tage = {f"2026-12-{14 + i}": {"art": "gericht"} for i in range(7)}
+    o = offene_punkte(tage, MO, [], ["Kaffee", "Klopapier"])
+    assert o["anzahl"] == 2
+    assert o["knapp"] == ["Kaffee", "Klopapier"]
+    assert o["nachricht"] == "Knapp: Kaffee, Klopapier"
+
+
 @pytest.mark.parametrize(
     "rrule, lang",
     [

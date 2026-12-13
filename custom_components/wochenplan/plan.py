@@ -27,7 +27,7 @@ from .const import (
     STANDARD_KATEGORIEN,
     STANDARD_VORRAT,
 )
-from .fach import abteilungen, putzplan, woche
+from .fach import abteilungen, putzplan, vorrat, woche
 from .fach.rezept_import import ImportFehler, rezept_aus_html
 
 _LOGGER = logging.getLogger(__name__)
@@ -73,6 +73,8 @@ class Wochenplan:
         # Bis 0.4.0 gab es keine Kategorien und Abteilungen, dafür Schlagworte aus dem Import
         daten["einstellungen"].setdefault("kategorien", list(STANDARD_KATEGORIEN))
         daten["einstellungen"].setdefault("abteilungen", [dict(a, begriffe=list(a["begriffe"])) for a in STANDARD_ABTEILUNGEN])
+        # Seit 0.6.0 ist der Vorrat auch eine Kachelreihe im Einkauf; Wasser ist fest immer da
+        daten["einstellungen"]["vorrat"] = vorrat.bereinigen(daten["einstellungen"].get("vorrat", []))
         for rezept in daten["rezepte"].values():
             rezept.setdefault("kategorie", "")
             rezept.pop("schlagworte", None)
@@ -223,7 +225,8 @@ class Wochenplan:
 
     async def async_offen(self, start: date) -> dict:
         aufgaben = await self.async_putzplan(start)
-        return {"woche": start.isoformat(), **woche.offene_punkte(self.tage, start, aufgaben)}
+        knapp = vorrat.knapp(self.einstellungen.get("vorrat", []), self.daten["einkaufsliste"])
+        return {"woche": start.isoformat(), **woche.offene_punkte(self.tage, start, aufgaben, knapp)}
 
     # ---------- Ändern ----------
 
@@ -330,9 +333,9 @@ class Wochenplan:
             portionen = int(eingabe.get("standard_portionen") or 2)
         except (TypeError, ValueError) as fehler:
             raise ValueError("Standardportionen als ganze Zahl angeben.") from fehler
-        vorrat = eingabe.get("vorrat") or []
-        if isinstance(vorrat, str):
-            vorrat = vorrat.splitlines()
+        neuer_vorrat = eingabe.get("vorrat") or []
+        if isinstance(neuer_vorrat, str):
+            neuer_vorrat = neuer_vorrat.splitlines()
         kategorien = eingabe.get("kategorien")
         if kategorien is None:
             kategorien = self.einstellungen.get("kategorien", [])
@@ -346,7 +349,7 @@ class Wochenplan:
         self.daten["einstellungen"] = {
             "personen": personen,
             "putzplan": str(eingabe.get("putzplan") or "").strip(),
-            "vorrat": [v.strip() for v in vorrat if v and v.strip()],
+            "vorrat": vorrat.bereinigen(neuer_vorrat),
             "standard_portionen": max(1, min(portionen, 50)),
             "kategorien": kategorien,
             "abteilungen": neue_abteilungen,
