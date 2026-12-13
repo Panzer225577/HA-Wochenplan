@@ -52,10 +52,10 @@ def test_tag_aendern(rezepte):
 
 
 def test_rezept_pruefen():
-    r = rezept_pruefen({"name": " Pizza ", "portionen": "3", "zutaten": "200 g Mehl\n\n", "schlagworte": "Ofen, ofen, schnell"}, "p")
+    r = rezept_pruefen({"name": " Pizza ", "portionen": "3", "zutaten": "200 g Mehl\n\n", "kategorie": " Ofen "}, "p")
     assert r["name"] == "Pizza" and r["portionen"] == 3
     assert r["zutaten"][0]["einheit"] == "g"
-    assert r["schlagworte"] == ["Ofen", "schnell"]
+    assert r["kategorie"] == "Ofen"
     with pytest.raises(ValueError):
         rezept_pruefen({"name": ""}, "x")
 

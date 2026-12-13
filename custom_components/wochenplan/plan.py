@@ -19,8 +19,15 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 from homeassistant.util import slugify
 
-from .const import SIGNAL_GEAENDERT, SPEICHER_SCHLUESSEL, SPEICHER_VERSION, STANDARD_VORRAT
-from .fach import putzplan, woche
+from .const import (
+    SIGNAL_GEAENDERT,
+    SPEICHER_SCHLUESSEL,
+    SPEICHER_VERSION,
+    STANDARD_ABTEILUNGEN,
+    STANDARD_KATEGORIEN,
+    STANDARD_VORRAT,
+)
+from .fach import abteilungen, putzplan, woche
 from .fach.rezept_import import ImportFehler, rezept_aus_html
 
 _LOGGER = logging.getLogger(__name__)
@@ -42,6 +49,8 @@ def _einstellungen_aus_eintrag(daten: dict) -> dict:
         "putzplan": daten.get("putzplan") or "",
         "vorrat": list(STANDARD_VORRAT),
         "standard_portionen": 2,
+        "kategorien": list(STANDARD_KATEGORIEN),
+        "abteilungen": [dict(a, begriffe=list(a["begriffe"])) for a in STANDARD_ABTEILUNGEN],
     }
 
 
@@ -61,7 +70,18 @@ class Wochenplan:
         daten.setdefault("tage", {})
         daten.setdefault("aufgaben", {})  # {wochenstart: {schluessel: zuteilung}}
         daten.setdefault("einkaufsliste", [])
+        # Bis 0.4.0 gab es keine Kategorien und Abteilungen, dafür Schlagworte aus dem Import
+        daten["einstellungen"].setdefault("kategorien", list(STANDARD_KATEGORIEN))
+        daten["einstellungen"].setdefault("abteilungen", [dict(a, begriffe=list(a["begriffe"])) for a in STANDARD_ABTEILUNGEN])
+        for rezept in daten["rezepte"].values():
+            rezept.setdefault("kategorie", "")
+            rezept.pop("schlagworte", None)
         self.daten = daten
+
+    def liste_sortieren(self) -> None:
+        """Einkaufsliste in die Reihenfolge des Wegs durch den Markt bringen."""
+        liste = self.daten["einkaufsliste"]
+        liste[:] = abteilungen.sortieren(liste, self.einstellungen.get("abteilungen", []), lambda e: e.get("summary", ""))
 
     async def async_speichern(self) -> None:
         await self._speicher.async_save(self.daten)
@@ -239,7 +259,7 @@ class Wochenplan:
                 tag["art"] = "leer"
         await self.async_speichern()
 
-    async def async_rezepte_importieren(self, links: list[str]) -> list[dict]:
+    async def async_rezepte_importieren(self, links: list[str], kategorie: str = "") -> list[dict]:
         sitzung = async_get_clientsession(self.hass)
         ergebnisse = []
         for link in [l.strip() for l in links if l and l.strip()]:
@@ -252,7 +272,7 @@ class Wochenplan:
                         raise ImportFehler(f"Die Seite antwortet mit Fehler {antwort.status}.")
                     seite = await antwort.text(errors="replace")
                 rid = uuid.uuid4().hex[:12]
-                rezept = woche.rezept_pruefen(rezept_aus_html(seite, link), rid)
+                rezept = woche.rezept_pruefen({**rezept_aus_html(seite, link), "kategorie": kategorie}, rid)
                 self.rezepte[rid] = rezept
                 ergebnisse.append({"link": link, "ok": True, "id": rid, "name": rezept["name"]})
             except ImportFehler as fehler:
@@ -265,18 +285,33 @@ class Wochenplan:
         return ergebnisse
 
     def einkauf_vorschau(self, iso: str) -> dict:
-        return woche.einkauf_vorschau(self.tage, self.rezepte, date.fromisoformat(iso), self.einstellungen.get("vorrat", []))
+        return woche.einkauf_vorschau(
+            self.tage, self.rezepte, date.fromisoformat(iso), self.einstellungen.get("vorrat", []), self.einstellungen.get("abteilungen", [])
+        )
 
-    async def async_einkauf_uebernehmen(self, posten: list[str]) -> int:
+    async def async_einkauf_uebernehmen(self, posten: list) -> int:
+        """Posten als Text oder {text, gerichte}; die Gerichte stehen in der Beschreibung. Steht er schon offen drauf,
+        kommen nur fehlende Gerichte dazu."""
         liste = self.daten["einkaufsliste"]
-        offen = {e["summary"].lower() for e in liste if e.get("status") == "needs_action"}
+        offen = {e["summary"].lower(): e for e in liste if e.get("status") == "needs_action"}
         neu = 0
-        for text in [p.strip() for p in posten if p and p.strip()]:
-            if text.lower() in offen:
+        for p in posten:
+            text = str((p.get("text") if isinstance(p, dict) else p) or "").strip()
+            gerichte = [str(g).strip() for g in (p.get("gerichte") or [] if isinstance(p, dict) else []) if str(g).strip()]
+            if not text:
                 continue
-            liste.append({"uid": uuid.uuid4().hex, "summary": text, "status": "needs_action", "description": None})
-            offen.add(text.lower())
+            da = offen.get(text.lower())
+            if da is not None:
+                bisher = [g.strip() for g in (da.get("description") or "").split(",") if g.strip()]
+                dazu = [g for g in gerichte if g not in bisher]
+                if dazu:
+                    da["description"] = ", ".join(bisher + dazu)
+                continue
+            eintrag = {"uid": uuid.uuid4().hex, "summary": text, "status": "needs_action", "description": ", ".join(gerichte) or None}
+            liste.append(eintrag)
+            offen[text.lower()] = eintrag
             neu += 1
+        self.liste_sortieren()
         await self.async_speichern()
         return neu
 
@@ -298,11 +333,24 @@ class Wochenplan:
         vorrat = eingabe.get("vorrat") or []
         if isinstance(vorrat, str):
             vorrat = vorrat.splitlines()
+        kategorien = eingabe.get("kategorien")
+        if kategorien is None:
+            kategorien = self.einstellungen.get("kategorien", [])
+        if isinstance(kategorien, str):
+            kategorien = kategorien.splitlines()
+        kategorien = list(dict.fromkeys(k.strip() for k in kategorien if k and k.strip()))
+        roh_abteilungen = eingabe.get("abteilungen")
+        neue_abteilungen = (
+            abteilungen.abteilungen_lesen(roh_abteilungen) if roh_abteilungen is not None else self.einstellungen.get("abteilungen", [])
+        )
         self.daten["einstellungen"] = {
             "personen": personen,
             "putzplan": str(eingabe.get("putzplan") or "").strip(),
             "vorrat": [v.strip() for v in vorrat if v and v.strip()],
             "standard_portionen": max(1, min(portionen, 50)),
+            "kategorien": kategorien,
+            "abteilungen": neue_abteilungen,
         }
+        self.liste_sortieren()
         await self.async_speichern()
         return self.daten["einstellungen"]

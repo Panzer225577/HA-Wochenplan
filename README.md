@@ -4,11 +4,11 @@ Erweiterung für Home Assistant: Essen, Einkauf und Putzaufgaben der Woche plane
 
 ## Was es kann
 
-- **Rezepte**: selbst anlegen (eine Zutat pro Zeile, „200 g Mehl“) oder per Link importieren, auch viele Links auf einmal. Gelesen wird die maschinenlesbare Rezeptangabe der Seite (schema.org/Recipe), die Chefkoch, Lecker, Kitchen Stories, HelloFresh und die meisten anderen haben. Suche, Schlagworte, „zuletzt geplant am“.
+- **Rezepte**: selbst anlegen (eine Zutat pro Zeile, „200 g Mehl“) oder per Link importieren, auch viele Links auf einmal. Gelesen wird die maschinenlesbare Rezeptangabe der Seite (schema.org/Recipe), die Chefkoch, Lecker, Kitchen Stories, HelloFresh und die meisten anderen haben. Jedes Rezept hat eine Kategorie (Nudeln, Aufläufe, Pfanne …, Liste in den Einstellungen); die Rezeptliste ist danach gegliedert, Schildchen filtern, die Suche findet Namen und Zutaten. „Zuletzt geplant am“.
 - **Woche Montag bis Sonntag**: je Tag Gericht, Reste, Auswärts oder Frei, Portionen, wer kocht (eine Person oder zusammen). Termine aus den Kalendern der Personen stehen beim Tag.
 - **Einkauf**: Je Woche ein, zwei Einkäufe (Tag und wer). Jeder Einkauf zeigt, welche Tage und Gerichte er bis vor den nächsten abdeckt, auch über den Sonntag in die schon geplante nächste Woche; „Zutaten auf die Liste“ nimmt deren Zutaten, rechnet sie auf die geplanten Portionen um und zählt gleiche Zutaten zusammen. Vorrat (Salz, Öl …) ist abgewählt. Packungen und Stückzahlen werden auf ganze aufgerundet (0,5 Tüte → 1 Tüte), Gramm und Milliliter nicht. Vor dem Übertragen lässt sich noch abhaken.
 - **Putzplan**: Alle Aufgaben aus dem Putzplan-Kalender der Woche werden einer Person zugeteilt und abgehakt; seltene (Rhythmus ab 4 Wochen, einmalige) sind markiert. Nicht Abgehaktes steht in der nächsten Woche unter „Liegen geblieben“.
-- **Einkaufsliste**: Reiter „Einkauf“ zeigt `todo.einkaufsliste` live: von Hand ergänzen, abhaken, einzeln oder alle erledigten löschen.
+- **Einkaufsliste**: Reiter „Einkauf“ zeigt `todo.einkaufsliste` live: von Hand ergänzen, abhaken, einzeln oder alle erledigten löschen. Sie steht in der Reihenfolge eures Wegs durch den Supermarkt (Abteilungen mit Begriffen, in den Einstellungen änderbar); Posten aus Gerichten tragen den Namen des Gerichts als Marke.
 - **Home Assistant**: `todo.einkaufsliste` (gemeinsame Einkaufsliste, auch von Hand beschreibbar), `sensor.wochenplan_heute` (Gericht, Koch, Einkauf, Aufgaben, morgen), `sensor.wochenplan_offen` (offene Punkte der nächsten Woche, mit fertiger Nachricht), Karte `custom:wochenplan-heute-card`.
 
 ## Installieren
@@ -23,8 +23,8 @@ Update: Version in `manifest.json` und `const.py` erhöhen, pushen, im Marketpla
 
 - **Woche**: Pfeile wechseln die Woche. „Essen“ antippen → Rezept wählen. Schildchen setzen Reste/Auswärts/Frei und Koch; nochmal tippen nimmt es zurück. Vergangene Tage der laufenden Woche stehen eingeklappt. Im Bon „Einkauf“ unter den Tagen: „Einkauf planen“, Tag und Person wählen, einmal „Zutaten auf die Liste“ für alle abgedeckten Tage; vor dem Übertragen lässt sich abwählen.
 - **Einkauf**: oben Neues eintragen, abhaken, „Erledigte löschen“.
-- **Rezepte**: Neues Rezept, Per Link importieren, Suche und Schlagworte. Antippen zeigt das Rezept, „Bearbeiten“ ändert es.
-- **Einstellungen**: Personen und ihre Kalender, Putzplan-Kalender, Standardportionen, Vorrat.
+- **Rezepte**: Neues Rezept, Per Link importieren (Kategorie für alle Links wählbar), Suche und Kategorie-Schildchen. Antippen zeigt das Rezept, „Bearbeiten“ ändert es.
+- **Einstellungen**: Personen und ihre Kalender, Putzplan-Kalender, Standardportionen, Vorrat, Kategorien, Abteilungen („Abteilung: Begriff, Begriff“ je Zeile, Reihenfolge = Weg durch den Markt).
 
 ## Entwicklung
 
@@ -38,7 +38,7 @@ Die Regeln liegen in `custom_components/wochenplan/fach/` und laufen ohne Home A
 ## Entscheidungen
 
 - Eigene Integration statt fertiger Marketplace-Lösungen: die gibt es, sie sind aber für viele Fälle gebaut und zu ausladend für eine Wochenplanung zu zweit (12.12.2026).
-- Planung an einem Gerät, daher kein Schutz gegen gleichzeitiges Bearbeiten; gespeichert ist es sofort für alle.
+- Gleichzeitig zu zweit: Jede Änderung schickt nur das geänderte Feld, gespeichert ist sie sofort für alle. Die Einkaufsliste ist live auf beiden Handys (Pflicht: in der alten App überschrieb einer den anderen); Woche und Rezepte erst nach Wochenwechsel oder Neuöffnen, weil dort selten zwei gleichzeitig planen (13.12.2026).
 - Der Putzplan-Kalender bleibt die Quelle; der Wochenplan speichert nur, wer welche Aufgabe der Woche übernimmt.
 - Nicht abgehakte Aufgaben rutschen als „Liegen geblieben“ in die Folgewochen, bis sie erledigt sind oder derselbe Titel wieder im Kalender steht; höchstens 4 Wochen zurück und nur aus Wochen, in denen etwas zugeteilt war, sonst käme beim ersten Öffnen alles Alte hoch (12.12.2026).
 - Putzaufgaben bekommen nur eine Person, keinen Tag: erledigt wird irgendwann in der Woche.
@@ -56,3 +56,6 @@ Die Regeln liegen in `custom_components/wochenplan/fach/` und laufen ohne Home A
 - Die Daten liegen im Speicher von Home Assistant (`.storage/wochenplan`) und sind in jeder Sicherung dabei.
 - Planungsseite ohne Bibliotheken und Build-Schritt, ausgelegt fürs Handy, am PC mehrspaltig.
 - Erinnerung Sonntag 18 Uhr und das Abschalten der alten Samstagserinnerung sind normale Automationen in Home Assistant, damit man sie dort sieht und ändern kann.
+- Eine Kategorie je Rezept aus einer eigenen Liste statt freier Schlagworte; die Schlagworte von Chefkoch („Käse“, „Braten“) werden nicht mehr übernommen und beim Update entfernt (13.12.2026).
+- Einkaufsliste nach Abteilung über Begriffe mit Wortende („Sahne“ trifft „Schlagsahne“), der längste Begriff gewinnt („Tomatenmark“ vor „Tomate“); Unbekanntes ans Ende. Sortiert wird beim Hinzufügen, damit auch die Liste in der Home-Assistant-App stimmt (13.12.2026).
+- Gericht am Posten in der Beschreibung des To-do-Eintrags; von Hand Eingetragenes bleibt ohne.

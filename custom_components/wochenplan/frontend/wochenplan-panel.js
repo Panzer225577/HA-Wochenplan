@@ -125,6 +125,10 @@ main { padding:16px 12px 96px; max-width:1280px; margin:0 auto; }
 .liste { display:flex; flex-direction:column; }
 .eintrag { display:flex; gap:12px; align-items:center; width:100%; text-align:left; padding:10px 0; background:none; border:0; }
 .eintrag + .eintrag { border-top:2px dotted var(--leise); }
+.gruppe { font-weight:800; margin:14px 0 2px; padding-bottom:4px; border-bottom:2px solid var(--linie); display:flex; justify-content:space-between; }
+.gruppe:first-child { margin-top:0; }
+.gruppe span:last-child { color:var(--leise); font-weight:400; }
+.posten .marke { margin:0 4px 0 0; display:inline-block; }
 .eintrag img { width:52px; height:52px; object-fit:cover; flex:none; filter:grayscale(.35) contrast(1.05); }
 .eintrag .titel { font-weight:700; display:block; } .eintrag small { display:block; color:var(--leise); font-size:inherit; }
 .werkzeug { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:14px; }
@@ -511,7 +515,9 @@ class WochenplanPanel extends HTMLElement {
     const zeile = (p) => `
       <div class="posten ${p.status === "completed" ? "erledigt" : ""}">
         <label><input class="haken" type="checkbox" data-aktion="posten-haken" data-uid="${esc(p.uid)}" ${p.status === "completed" ? "checked" : ""}>
-          <span><span class="titel">${esc(p.summary)}</span>${p.description ? `<small>${esc(p.description)}</small>` : ""}</span></label>
+          <span><span class="titel">${esc(p.summary)}</span>${
+            p.description ? `<small>${p.description.split(",").map((g) => g.trim()).filter(Boolean).map((g) => `<span class="marke v">${esc(g)}</span>`).join("")}</small>` : ""
+          }</span></label>
         <button class="symbol" data-aktion="posten-weg" data-uid="${esc(p.uid)}" aria-label="${esc(p.summary)} löschen">${symbol("close")}</button>
       </div>`;
     return `
@@ -532,35 +538,67 @@ class WochenplanPanel extends HTMLElement {
       </div>`;
   }
 
+  // Kategorien in der Reihenfolge der Einstellungen, dann sonst vergebene, zuletzt „Ohne Kategorie“ ("").
+  _kategorien() {
+    const liste = [...(this._basis.einstellungen.kategorien || [])];
+    const benutzt = [...new Set(this._basis.rezepte.map((r) => r.kategorie || ""))];
+    benutzt.filter((k) => k && !liste.includes(k)).sort().forEach((k) => liste.push(k));
+    if (benutzt.includes("")) liste.push("");
+    return liste;
+  }
+
+  _kategorieName(k) {
+    return k || "Ohne Kategorie";
+  }
+
+  // Suche im Namen und in den Zutaten („Hack“ findet alles mit Hackfleisch).
   _rezeptTreffer() {
     const s = this._suche.trim().toLowerCase();
     return this._basis.rezepte.filter(
       (r) =>
-        (!s || r.name.toLowerCase().includes(s) || r.schlagworte.some((w) => w.toLowerCase().includes(s))) &&
-        (!this._filter || r.schlagworte.some((w) => w.toLowerCase() === this._filter.toLowerCase())),
+        (!s || r.name.toLowerCase().includes(s) || r.zutaten.some((z) => (z.name || z.text || "").toLowerCase().includes(s))) &&
+        (this._filter === null || (r.kategorie || "") === this._filter),
     );
+  }
+
+  _filterHtml() {
+    const anzahl = (k) => this._basis.rezepte.filter((r) => (r.kategorie || "") === k).length;
+    const kategorien = this._kategorien().filter((k) => anzahl(k));
+    if (kategorien.length < 2) return "";
+    return `<div class="schilder" style="justify-content:flex-start;margin-bottom:8px">${kategorien
+      .map((k) => this._schild(`${this._kategorieName(k)} ${anzahl(k)}`, this._filter === k, `data-aktion="filter" data-kategorie="${esc(k)}"`))
+      .join("")}</div>`;
   }
 
   _rezeptListeHtml(aktion) {
     const treffer = this._rezeptTreffer();
     if (!this._basis.rezepte.length) return `<p class="hinweis">Noch keine Rezepte. Leg eins an oder importiere per Link.</p>`;
     if (!treffer.length) return `<p class="hinweis">Nichts gefunden.</p>`;
-    return treffer
-      .map(
-        (r) => `
+    const eintrag = (r) => `
         <button class="eintrag" data-aktion="${aktion}" data-id="${esc(r.id)}">
           ${r.bild ? `<img src="${esc(r.bild)}" alt="" loading="lazy" referrerpolicy="no-referrer">` : ""}
           <span><span class="titel">${esc(r.name)}</span>
-          <small>${r.zuletzt_gekocht ? `zuletzt ${datumKurz(r.zuletzt_gekocht)}${r.zuletzt_gekocht.slice(2, 4)}` : "noch nie geplant"}${
-            r.schlagworte.length ? " · " + esc(r.schlagworte.join(", ")) : ""
-          }</small></span>
-        </button>`,
-      )
+          <small>${r.zuletzt_gekocht ? `zuletzt ${datumKurz(r.zuletzt_gekocht)}${r.zuletzt_gekocht.slice(2, 4)}` : "noch nie geplant"}</small></span>
+        </button>`;
+    return this._kategorien()
+      .map((k) => {
+        const gruppe = treffer.filter((r) => (r.kategorie || "") === k);
+        return gruppe.length
+          ? `<div class="gruppe v"><span>${esc(this._kategorieName(k))}</span><span>${gruppe.length}</span></div>${gruppe.map(eintrag).join("")}`
+          : "";
+      })
       .join("");
   }
 
+  _kategorieAuswahl(name, wert, leer = "– ohne –") {
+    const liste = [...(this._basis.einstellungen.kategorien || [])];
+    if (wert && !liste.includes(wert)) liste.push(wert);
+    return `<select name="${name}"><option value="">${leer}</option>${liste
+      .map((k) => `<option value="${esc(k)}" ${k === wert ? "selected" : ""}>${esc(k)}</option>`)
+      .join("")}</select>`;
+  }
+
   _rezepteHtml() {
-    const worte = [...new Set(this._basis.rezepte.flatMap((r) => r.schlagworte.map((w) => w.toLowerCase())))].sort();
     return `
       <div class="werkzeug">
         <button class="knopf v" data-aktion="rezept-neu">${symbol("plus")} Neues Rezept</button>
@@ -568,7 +606,7 @@ class WochenplanPanel extends HTMLElement {
       </div>
       <section class="bon"><div class="innen">
         <input class="suche" type="search" placeholder="Rezept suchen" value="${esc(this._suche)}" data-eingabe="suche" aria-label="Rezept suchen">
-        ${worte.length ? `<div class="schilder" style="justify-content:flex-start;margin-bottom:8px">${worte.map((w) => this._schild(w, this._filter === w, `data-aktion="filter" data-wort="${esc(w)}"`)).join("")}</div>` : ""}
+        ${this._filterHtml()}
         <div class="liste" id="rezeptliste">${this._rezeptListeHtml("rezept-ansehen")}</div>
         <div class="summe v"><span>Rezepte</span><span>${this._basis.rezepte.length}</span></div>
       </div></section>`;
@@ -601,6 +639,11 @@ class WochenplanPanel extends HTMLElement {
         <div class="abschnitt v">Essen</div>
         <label class="feld">Standardportionen<input name="standard_portionen" type="number" min="1" max="50" value="${esc(e.standard_portionen)}"></label>
         <label class="feld">Vorrat (eine Zutat je Zeile, kommt nicht auf die Einkaufsliste)<textarea name="vorrat">${esc(e.vorrat.join("\n"))}</textarea></label>
+        <label class="feld">Kategorien der Rezepte (eine je Zeile, in dieser Reihenfolge)<textarea name="kategorien">${esc((e.kategorien || []).join("\n"))}</textarea></label>
+        <div class="abschnitt v">Einkaufsliste</div>
+        <label class="feld">Abteilungen in der Reihenfolge eures Wegs durch den Markt, je Zeile „Abteilung: Begriff, Begriff“. Was nirgends passt, steht am Ende.<textarea name="abteilungen" rows="12">${esc(
+          (e.abteilungen || []).map((a) => `${a.name}: ${a.begriffe.join(", ")}`).join("\n"),
+        )}</textarea></label>
         <button class="knopf breit v" data-aktion="einstellungen-speichern" data-anzahl="${personen.length}">Speichern</button>
       </div></form>`;
   }
@@ -613,6 +656,7 @@ class WochenplanPanel extends HTMLElement {
     if (d.typ === "auswahl") {
       kopf = `Gericht für ${wochentag(d.datum)} ${datumKurz(d.datum)}`;
       inhalt = `<input class="suche" type="search" placeholder="Rezept suchen" value="${esc(this._suche)}" data-eingabe="suche" data-modus="auswahl" aria-label="Rezept suchen">
+        ${this._filterHtml()}
         <div class="liste" id="rezeptliste">${this._rezeptListeHtml("auswahl-rezept")}</div>`;
       fuss = `${this._woche.tage[d.datum]?.rezept_id ? `<button class="knopf gefahr v" data-aktion="art" data-art="gericht" data-datum="${d.datum}" data-leeren="1">Gericht entfernen</button>` : ""}
         <button class="knopf zweit v" data-aktion="dialog-zu">Abbrechen</button>`;
@@ -640,7 +684,7 @@ class WochenplanPanel extends HTMLElement {
         <label class="feld">Portionen<input name="portionen" type="number" min="1" max="50" value="${esc(r.portionen)}"></label>
         <label class="feld">Zutaten (eine je Zeile, z. B. „200 g Mehl“)<textarea name="zutaten" rows="8">${esc(r.zutaten.map((z) => z.text).join("\n"))}</textarea></label>
         <label class="feld">Zubereitung<textarea name="zubereitung" rows="8">${esc(r.zubereitung)}</textarea></label>
-        <label class="feld">Schlagworte (mit Komma getrennt)<input name="schlagworte" value="${esc(r.schlagworte.join(", "))}"></label>
+        <label class="feld">Kategorie${this._kategorieAuswahl("kategorie", r.kategorie || "")}</label>
         <label class="feld">Bild (Link)<input name="bild" value="${esc(r.bild)}"></label>
         <label class="feld">Quelle (Link)<input name="quelle" value="${esc(r.quelle)}"></label>
       </form>`;
@@ -658,7 +702,8 @@ class WochenplanPanel extends HTMLElement {
             )
             .join("")}</div><p class="hinweis">Antippen zum Prüfen. Mengen und Zutaten am besten einmal ansehen.</p>`
         : `<label class="feld">Ein Link je Zeile, zum Beispiel von Chefkoch, Lecker oder Kitchen Stories
-             <textarea id="links" rows="8" placeholder="https://www.chefkoch.de/rezepte/…"></textarea></label>`;
+             <textarea id="links" rows="8" placeholder="https://www.chefkoch.de/rezepte/…"></textarea></label>
+           <label class="feld">Kategorie für alle<span id="import-kategorie">${this._kategorieAuswahl("kategorie", this._filter || "")}</span></label>`;
       fuss = d.ergebnisse
         ? `<button class="knopf zweit v" data-aktion="import-oeffnen">Weitere Links</button><button class="knopf v" data-aktion="dialog-zu">Fertig</button>`
         : `<button class="knopf zweit v" data-aktion="dialog-zu">Abbrechen</button>
@@ -747,6 +792,7 @@ class WochenplanPanel extends HTMLElement {
         case "reiter":
           this._reiter = daten.reiter;
           this._suche = "";
+          this._filter = null;
           if (this._reiter === "einkauf") this._listeAnmelden();
           else this._listeAbmelden();
           this._zeichnen();
@@ -804,6 +850,7 @@ class WochenplanPanel extends HTMLElement {
           break;
         case "rezept-waehlen":
           this._suche = "";
+          this._filter = null;
           this._dialog = { typ: "auswahl", datum: daten.datum };
           this._zeichnen();
           break;
@@ -818,7 +865,7 @@ class WochenplanPanel extends HTMLElement {
           this._zeichnen();
           break;
         case "rezept-neu":
-          this._dialog = { typ: "rezept", rezept: { id: null, name: "", portionen: this._basis.einstellungen.standard_portionen, zutaten: [], zubereitung: "", schlagworte: [], bild: "", quelle: "" } };
+          this._dialog = { typ: "rezept", rezept: { id: null, name: "", portionen: this._basis.einstellungen.standard_portionen, zutaten: [], zubereitung: "", kategorie: this._filter || "", bild: "", quelle: "" } };
           this._zeichnen();
           break;
         case "rezept-bearbeiten":
@@ -848,6 +895,7 @@ class WochenplanPanel extends HTMLElement {
           break;
         case "import-starten": {
           const links = this.shadowRoot.getElementById("links").value.split(/\s+/).filter((l) => l.startsWith("http"));
+          const kategorie = this.shadowRoot.querySelector("#import-kategorie select")?.value || "";
           if (!links.length) {
             this._melden("Keine Links gefunden");
             break;
@@ -855,7 +903,7 @@ class WochenplanPanel extends HTMLElement {
           this._dialog.laeuft = true;
           this._zeichnen();
           try {
-            const { ergebnisse } = await this._ws("rezepte_importieren", { links });
+            const { ergebnisse } = await this._ws("rezepte_importieren", { links, kategorie });
             await this._basisNeu();
             this._dialog = { typ: "import", ergebnisse };
           } finally {
@@ -865,7 +913,7 @@ class WochenplanPanel extends HTMLElement {
           break;
         }
         case "filter":
-          this._filter = this._filter === daten.wort ? null : daten.wort;
+          this._filter = this._filter === daten.kategorie ? null : daten.kategorie;
           this._zeichnen();
           break;
         case "einkauf-vorschau": {
@@ -876,7 +924,7 @@ class WochenplanPanel extends HTMLElement {
           break;
         }
         case "einkauf-uebernehmen": {
-          const posten = this._dialog.vorschau.posten.filter((p, i) => this._dialog.auswahl.has(i)).map((p) => p.text);
+          const posten = this._dialog.vorschau.posten.filter((p, i) => this._dialog.auswahl.has(i)).map((p) => ({ text: p.text, gerichte: p.gerichte }));
           const { neu } = await this._ws("einkauf_uebernehmen", { posten });
           this._dialog = null;
           this._zeichnen();
@@ -899,7 +947,7 @@ class WochenplanPanel extends HTMLElement {
             if ((f[`name${i}`] || "").trim()) personen.push({ id: f[`id${i}`] || null, name: f[`name${i}`], kalender: f[`kalender${i}`] });
           }
           const einstellungen = await this._ws("einstellungen", {
-            einstellungen: { personen, putzplan: f.putzplan, vorrat: f.vorrat, standard_portionen: f.standard_portionen },
+            einstellungen: { personen, putzplan: f.putzplan, vorrat: f.vorrat, standard_portionen: f.standard_portionen, kategorien: f.kategorien, abteilungen: f.abteilungen },
           });
           this._basis.einstellungen = einstellungen;
           await this._wocheLaden();

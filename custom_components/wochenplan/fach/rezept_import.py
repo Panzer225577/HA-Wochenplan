@@ -89,20 +89,8 @@ def _schritte(wert, index: dict) -> list[str]:
     return []
 
 
-def _schlagworte(rezept: dict) -> list[str]:
-    roh = rezept.get("keywords") or []
-    if isinstance(roh, str):
-        roh = roh.split(",")
-    worte: list[str] = []
-    for w in roh:
-        w = _text(w)
-        if w and w.lower() not in (x.lower() for x in worte):
-            worte.append(w)
-    return worte[:6]
-
-
 def rezept_aus_html(seite: str, url: str = "") -> dict:
-    """Liefert {name, portionen, zutaten (Textzeilen), zubereitung, bild, quelle, schlagworte}."""
+    """Liefert {name, portionen, zutaten (Textzeilen), zubereitung, bild, quelle}."""
     knoten: list[dict] = []
     for m in _SKRIPT.finditer(seite or ""):
         try:
@@ -127,5 +115,4 @@ def rezept_aus_html(seite: str, url: str = "") -> dict:
         "zubereitung": "\n".join(f"{i}. {s}" for i, s in enumerate(schritte, 1)),
         "bild": _bild(rezept.get("image"), index),
         "quelle": url,
-        "schlagworte": _schlagworte(rezept),
     }

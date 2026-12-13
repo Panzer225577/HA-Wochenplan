@@ -71,6 +71,7 @@ class Einkaufsliste(TodoListEntity):
                 "description": item.description,
             }
         )
+        self._plan.liste_sortieren()  # neuer Posten an seine Stelle im Weg durch den Markt
         await self._plan.async_speichern()
 
     async def async_update_todo_item(self, item: TodoItem) -> None:

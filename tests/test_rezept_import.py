@@ -45,7 +45,7 @@ def test_chefkoch_graph():
     assert r["zutaten"] == ["500 g Nudeln", "200 g Käse (gerieben)", "1 Dose/n Tomaten"]
     assert r["zubereitung"] == "1. Nudeln & Soße mischen.\n2. Backen."
     assert r["bild"] == "https://bilder.example/auflauf.jpg"
-    assert r["schlagworte"] == ["Auflauf", "einfach", "Ofen"]
+    assert "schlagworte" not in r  # Kategorie wählt man selbst
     assert r["quelle"] == URL
 
 
@@ -65,7 +65,6 @@ def test_andere_seite_behaelt_von_im_namen_und_liest_einfache_formen():
     assert r["portionen"] == 12
     assert r["bild"] == "https://bilder.example/kuchen.jpg"
     assert r["zubereitung"] == "1. Alles verrühren.\n2. Backen."
-    assert r["schlagworte"] == ["Kuchen", "Backen"]
 
 
 def test_ohne_portionen_zwei():

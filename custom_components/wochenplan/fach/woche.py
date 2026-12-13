@@ -1,7 +1,7 @@
 """Wochenplan: Tage, Rezepte, Einkaufsvorschau, offene Punkte.
 
 Datenform (so liegt sie im Speicher von Home Assistant):
-- rezepte: {id: {id, name, portionen, zutaten: [Zutat-Dict], zubereitung, bild, quelle, schlagworte}}
+- rezepte: {id: {id, name, portionen, zutaten: [Zutat-Dict], zubereitung, bild, quelle, kategorie}}
 - tage:    {"2026-12-14": {art, rezept_id, portionen, koch, einkauf}}
 Ein Tag ohne Eintrag ist ein leerer Tag.
 """
@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
+from .abteilungen import abteilung
 from .zutaten import Zutat, ist_vorrat, skalieren, zeilen_lesen, zum_einkaufen, zusammenzaehlen
 
 ARTEN = ("leer", "gericht", "reste", "auswaerts", "frei")
@@ -80,14 +81,6 @@ def rezept_pruefen(eingabe: dict, rid: str) -> dict:
     zutaten = eingabe.get("zutaten") or []
     if isinstance(zutaten, list) and zutaten and isinstance(zutaten[0], dict):
         zutaten = [z.get("text") or "" for z in zutaten]
-    schlagworte: list[str] = []
-    roh = eingabe.get("schlagworte") or []
-    if isinstance(roh, str):
-        roh = roh.split(",")
-    for w in roh:
-        w = str(w).strip()
-        if w and w.lower() not in (x.lower() for x in schlagworte):
-            schlagworte.append(w)
     return {
         "id": rid,
         "name": name,
@@ -96,7 +89,7 @@ def rezept_pruefen(eingabe: dict, rid: str) -> dict:
         "zubereitung": str(eingabe.get("zubereitung") or "").strip(),
         "bild": str(eingabe.get("bild") or "").strip(),
         "quelle": str(eingabe.get("quelle") or "").strip(),
-        "schlagworte": schlagworte,
+        "kategorie": str(eingabe.get("kategorie") or "").strip(),
     }
 
 
@@ -126,8 +119,8 @@ def einkaufszeitraum(tage: dict, datum: date) -> list[date]:
     return zeitraum
 
 
-def einkauf_vorschau(tage: dict, rezepte: dict, datum: date, vorrat: list[str]) -> dict:
-    """Zutaten der Gerichte im Einkaufszeitraum, auf die geplanten Portionen umgerechnet."""
+def einkauf_vorschau(tage: dict, rezepte: dict, datum: date, vorrat: list[str], abteilungen: list[dict] | None = None) -> dict:
+    """Zutaten der Gerichte im Einkaufszeitraum, auf die geplanten Portionen umgerechnet, nach Gang durch den Markt."""
     zeitraum = einkaufszeitraum(tage, datum)
     eintraege: list[tuple[Zutat, str]] = []
     gerichte: list[str] = []
@@ -144,7 +137,7 @@ def einkauf_vorschau(tage: dict, rezepte: dict, datum: date, vorrat: list[str]) 
         {"text": p.text, "name": p.name, "vorrat": ist_vorrat(p.name, vorrat), "gerichte": p.gerichte}
         for p in map(zum_einkaufen, zusammenzaehlen(eintraege))
     ]
-    posten.sort(key=lambda p: (p["vorrat"], p["name"].lower()))
+    posten.sort(key=lambda p: (p["vorrat"], abteilung(p["name"], abteilungen or []), p["name"].lower()))
     return {
         "von": zeitraum[0].isoformat(),
         "bis": zeitraum[-1].isoformat(),

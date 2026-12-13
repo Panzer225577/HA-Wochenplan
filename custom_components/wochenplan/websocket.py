@@ -73,7 +73,7 @@ async def _rezept_loeschen(plan: Wochenplan, msg: dict) -> dict:
 
 
 async def _importieren(plan: Wochenplan, msg: dict) -> dict:
-    return {"ergebnisse": await plan.async_rezepte_importieren(msg["links"])}
+    return {"ergebnisse": await plan.async_rezepte_importieren(msg["links"], msg.get("kategorie") or "")}
 
 
 async def _vorschau(plan: Wochenplan, msg: dict) -> dict:
@@ -116,9 +116,9 @@ BEFEHLE = [
     ),
     _befehl("rezept_speichern", {vol.Required("rezept"): dict}, _rezept_speichern),
     _befehl("rezept_loeschen", {vol.Required("rezept_id"): str}, _rezept_loeschen),
-    _befehl("rezepte_importieren", {vol.Required("links"): [str]}, _importieren),
+    _befehl("rezepte_importieren", {vol.Required("links"): [str], vol.Optional("kategorie"): str}, _importieren),
     _befehl("einkauf_vorschau", {vol.Required("datum"): str}, _vorschau),
-    _befehl("einkauf_uebernehmen", {vol.Required("posten"): [str]}, _uebernehmen),
+    _befehl("einkauf_uebernehmen", {vol.Required("posten"): [vol.Any(str, dict)]}, _uebernehmen),
     _befehl("einstellungen", {vol.Required("einstellungen"): dict}, _einstellungen),
 ]
 
